@@ -527,6 +527,10 @@ viewport?.addEventListener('scroll',scheduleLayout)
 viewport?.addEventListener('resize',scheduleLayout)
 window.addEventListener('resize',scheduleLayout)
 window.addEventListener('pageshow',scheduleLayout)
+// A lazy photo can finish decoding after the keyboard has settled.
+$('aside').addEventListener('load',event=>{
+ if(event.target.tagName==='IMG'&&event.target.closest('.editing,#active'))scheduleLayout()
+},true)
 for(const event of ['focusin','focusout','input'])document.addEventListener(event,scheduleLayout)
 scheduleLayout()
 
