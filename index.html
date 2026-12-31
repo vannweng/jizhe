@@ -132,10 +132,27 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 .suggestion p{font-size:15px;margin:8px 0}
 .question,#applyError{color:var(--accent)}
 #panel summary{overflow-wrap:anywhere}
+
+.record .actions{display:none}
+.record.chosen{background:var(--surface);color:var(--ink);border-radius:7px;box-shadow:6px 0 var(--surface),-6px 0 var(--surface)}
+.record.chosen .actions{display:flex}
+.record.chosen>svg{display:none}
+.record .selectRecord{-webkit-tap-highlight-color:transparent;display:block;width:100%;text-align:left;color:inherit;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-height:32px}
+.record:has(.photos) .selectRecord:empty{min-height:25px}
+.record .selectRecord:empty:after{content:"圖片";font-size:14px;color:var(--muted)}
+.record .mediaEdit .file{min-width:0;flex:1;text-align:left;display:block}
+.record .actions button,.acceptEdit{min-height:40px;font-size:23px}
+.record .actions svg,.record .acceptEdit svg{width:19px;height:19px;color:var(--accent)}
+.record textarea{display:block;padding:5px 0;background:transparent;font-size:16px;color:var(--ink);line-height:1.55;overflow:hidden;resize:none;outline:none;caret-color:var(--accent)}
+.record .mediaEdit{display:flex;align-items:center}
+.record .mediaEdit .photos{flex:1}
+.record .contents{display:block;min-width:0}
+#undoBar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;margin:0 16px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:14px}
+#undoBar button{color:inherit;font-weight:600}
 </style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
-<footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
+<div id="undoBar" hidden><span role="status"></span><button>復原</button></div><footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
 <dialog><div class="bar"><h2></h2><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
 <dialog id="viewer" aria-label="檢視照片"><nav><button aria-label="關閉照片" onclick="viewer.close()">×</button><span id="position" aria-live="polite"></span><button id="prev" aria-label="上一張" onclick="goPage(page-1)">‹</button><button id="next" aria-label="下一張" onclick="goPage(page+1)">›</button></nav><div id="strip"></div><p id="caption"></p></dialog>
 <script src="app.js"></script><script src="transfer.js"></script></html>

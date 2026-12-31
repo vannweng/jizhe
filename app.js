@@ -125,7 +125,7 @@ function attach(fields){
  w.scrollIntoView({block:'nearest'})
 }
 function example(){
- return '<h3>11/16</h3><div class="note"><span>設計記著All-in-one筆記本</span><button class="more" aria-label="刪除範例" onclick="data.example=false;render()">×</button></div>'
+ return '<h3>11/16</h3>'+oldNote({text:'設計記著All-in-one筆記本'},true)
 }
 function downloadFile(id){
  const f=get(id).file
@@ -133,14 +133,118 @@ function downloadFile(id){
  a.href='data:application/octet-stream;base64,'+f.base64
  a.download=f.name;a.click()
 }
-function oldNote(n){
- return '<div class="note"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?ico('已整理'):'')+'<button class="more" aria-label="查看原始筆記" onclick="edit('+n.id+')">×</button></div>'
+function oldNote(n,exampleRow=false){
+ const id=exampleRow?'example':n.id
+ return '<div class="note record" data-record="'+id+'"><span class="contents">'+preview(n)+
+ '<button class="selectRecord" aria-expanded="false" title="顯示操作">'+escapeText(n.text||'')+'</button></span>'+
+ (n.cat?ico('已整理'):'')+'<div class="actions"><button data-action="edit" aria-label="編輯筆記">'+ico('手寫')+'</button><button data-action="delete" aria-label="刪除原文">×</button></div></div>'
 }
+let undoTimer
+function offerUndo(message,undo){
+ const bar=$('#undoBar')
+ clearTimeout(undoTimer)
+ bar.hidden=false
+ bar.querySelector('span').textContent=message
+ bar.querySelector('button').onclick=()=>{hideUndo();undo()}
+ undoTimer=setTimeout(hideUndo,7000)
+}
+function hideUndo(){
+ $('#undoBar').hidden=true
+ $('#undoBar button').onclick=null
+}
+function deleteRecord(id){
+ if(id==='example'){
+  data.example=false
+  offerUndo('已移除範例',()=>{data.example=true;render()})
+ }else{
+  const n=get(+id),index=notes.indexOf(n)
+  if(index<0)return
+  const after=notes[index+1],before=notes[index-1]
+  notes.splice(index,1)
+  offerUndo('已刪除筆記',()=>{
+   const pos=after&&notes.includes(after)?notes.indexOf(after):before&&notes.includes(before)?notes.indexOf(before)+1:Math.min(index,notes.length)
+   notes.splice(pos,0,n);render()
+  })
+ }
+ render()
+}
+function markEdited(n){
+ n.cat='';n.done=false
+ count();save()
+}
+function endInline(el){
+ const n=get(+el.dataset.record)
+ if(!n)return
+ el.outerHTML=oldNote(n)
+}
+function inlineEdit(el){
+ let n=get(+el.dataset.record)
+ if(el.dataset.record==='example'){
+  data.example=false
+  n=insert('設計記著All-in-one筆記本')
+  n.date=(new Date().getFullYear()-(new Date().getMonth()<10||new Date().getMonth()===10&&new Date().getDate()<16?1:0))+'/11/16'
+  n.sid=0
+  notes.splice(notes.indexOf(n),1);notes.push(n)
+  el.dataset.record=n.id;save();count()
+ }
+ el.classList.add('editing')
+ el.innerHTML='<span class="contents"><div class="mediaEdit"></div><textarea aria-label="編輯文字" rows="1" placeholder="輸入說明…"></textarea></span><button class="acceptEdit" aria-label="完成編輯">'+ico('已整理')+'</button>'
+ const field=el.querySelector('textarea')
+ const media=el.querySelector('.mediaEdit')
+ function resize(){field.style.height='auto';field.style.height=field.scrollHeight+'px'}
+ function refreshMedia(){
+  media.innerHTML=(n.file?'<button class="file" onclick="downloadFile('+n.id+')">'+escapeText(n.file.name)+' ↓</button>':preview(n,true))+(n.file?'<button class="remove" aria-label="移除檔案">×</button>':'')
+  media.querySelectorAll('.remove').forEach((button,index)=>{
+   button.onclick=e=>{
+    e.stopPropagation()
+    const previous={pic:n.pic,morePics:n.morePics,file:n.file}
+    const list=n.pic?pictures(n):[]
+    list.splice(index,1)
+    delete n.pic;delete n.morePics;delete n.file
+    if(list.length){n.pic=list[0];n.morePics=list.slice(1)}
+    if(!attached(n)&&!field.value.trim()){
+     Object.assign(n,previous);deleteRecord(String(n.id));return
+    }
+    n.text=field.value;markEdited(n);refreshMedia()
+    offerUndo('已移除附件',()=>{
+     if(!notes.includes(n))return
+     Object.assign(n,previous);markEdited(n)
+     if(el.isConnected)refreshMedia();else render()
+    })
+   }
+  })
+ }
+ field.value=n.text
+ if(!attached(n))field.placeholder='編輯文字…'
+ field.oninput=()=>{
+  resize()
+  if(!field.value.trim()&&!attached(n))return
+  n.text=field.value;markEdited(n)
+ }
+ const done=()=>{if(!field.value.trim()&&!attached(n)){field.value=n.text}endInline(el)}
+ el.querySelector('.acceptEdit').onclick=done
+ field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();done()}}
+ refreshMedia();resize();field.focus();field.setSelectionRange(field.value.length,field.value.length)
+}
+document.addEventListener('click',e=>{
+ if(box.open||viewer.open||e.target.closest('#undoBar'))return
+ const el=e.target.closest('.record')
+ const active=$('.record.chosen')
+ if(active&&active!==el){
+  if(active.classList.contains('editing'))endInline(active)
+  else{active.classList.remove('chosen');active.querySelector('.selectRecord').setAttribute('aria-expanded','false')}
+ }
+ if(!el||!el.isConnected||el.classList.contains('editing')||e.target.closest('.thumb'))return
+ const action=e.target.closest('[data-action]')?.dataset.action
+ if(action==='delete')return deleteRecord(el.dataset.record)
+ if(action==='edit')return inlineEdit(el)
+ el.querySelector('.selectRecord').setAttribute('aria-expanded',String(el.classList.toggle('chosen')))
+})
 function focusEntry(){
  w.focus({preventScroll:true})
  w.setSelectionRange(w.value.length,w.value.length)
 }
-$('#active').onclick=e=>{if(e.target!==w&&!e.target.closest('button'))focusEntry()}
+$('#active').onclick=e=>{if(e.target!==w&&!e.target.closest('button,.record'))focusEntry()}
 function completeEntry(){
  w.blur()
  sid=Math.max(Date.now(),sid+1)
@@ -150,7 +254,7 @@ function completeEntry(){
 function render(persist=true){
 let today=day(),d=new Date()
 $('h1').innerHTML='今天<small>'+ (d.getMonth()+1)+' 月 '+d.getDate()+' 日　星期'+'日一二三四五六'[d.getDay()]+'</small>'
-$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>'<div class="entry">'+asset(n)+'</div>').join('')
+$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>'<div class="entry">'+oldNote(n)+'</div>').join('')
 const caption=attached(draft)
 $('#attachment').innerHTML=caption?asset(draft,true):''
 w.placeholder=caption?(draft.pic?'圖片說明…':'檔案說明…'):'記點什麼…'
