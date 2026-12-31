@@ -7,10 +7,43 @@ let sid=Date.now(),data={notes:[],history:[],theme:'跟隨系統'},db,ready=fals
 let change=0, savedChange=0, refreshing=false
 function refreshBook(){
  if(!ready||refreshing)return
- if(savedChange===change){location.reload();return}
  refreshing=true
  $('main').inert=true
- save()
+ if(savedChange===change)checkAndReload()
+ else save()
+}
+async function checkAndReload(){
+ statusText.textContent='檢查更新…'
+ try{
+  if('serviceWorker' in navigator){
+   await Promise.race([checkVersion(),new Promise(resolve=>setTimeout(resolve,10000))])
+  }
+ }catch{
+  // The current shell remains usable offline and after an installation failure.
+ }
+ location.reload()
+}
+async function checkVersion(){
+ const registration=await navigator.serviceWorker.getRegistration()
+ if(!registration)return
+ if(!registration.waiting&&!registration.installing){
+  if(!navigator.onLine)return
+  await registration.update()
+ }
+ const worker=registration.installing||registration.waiting||registration.active
+ if(!worker||worker.state==='activated')return
+ statusText.textContent='更新中…'
+ await new Promise(resolve=>{
+  function changed(){
+   if(worker.state==='installed')worker.postMessage('ACTIVATE')
+   if(worker.state==='activated'||worker.state==='redundant'){
+    worker.removeEventListener('statechange',changed)
+    resolve()
+   }
+  }
+  worker.addEventListener('statechange',changed)
+  changed()
+ })
 }
 const statusText=$('#status')
 function warn(){ if(refreshing){refreshing=false;$('main').inert=false} statusText.textContent='未儲存'; $('#warning').textContent='未能儲存，請保持頁面開啟並匯出備份' }
@@ -38,7 +71,7 @@ function save(){
  statusText.textContent='儲存中…'
  const tx=db.transaction('book','readwrite')
  tx.onabort=()=>{if(current===change)warn()}
- tx.oncomplete=()=>{if(current===change){$('#warning').textContent='';statusText.textContent='已儲存';savedChange=current;if(refreshing)location.reload()}}
+ tx.oncomplete=()=>{if(current===change){$('#warning').textContent='';statusText.textContent='已儲存';savedChange=current;if(refreshing)checkAndReload()}}
  tx.objectStore('book').put(data,'current')
  }catch{warn()}
 }
@@ -301,7 +334,7 @@ function ask(q=$('dialog input').value.trim()){
 }
 $('main').inert=true
 start()
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>$('#warning').textContent='離線安裝失敗，請連網重開')
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>$('#warning').textContent='離線安裝失敗，請連網重開')
 if(window.visualViewport){
  let resize=()=>document.documentElement.style.setProperty('--vh',visualViewport.height+'px')
  visualViewport.addEventListener('resize',resize);resize()
