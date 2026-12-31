@@ -134,7 +134,8 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 #panel summary{overflow-wrap:anywhere}
 
 .record .actions{display:none}
-.record.chosen{background:var(--surface);color:var(--ink);border-radius:7px;box-shadow:6px 0 var(--surface),-6px 0 var(--surface)}
+.record.chosen,.taskLine:has(> .record.chosen){background:var(--surface);color:var(--ink);border-radius:7px;box-shadow:6px 0 var(--surface),-6px 0 var(--surface)}
+.taskLine>.record.chosen{background:transparent;box-shadow:none}
 .record.chosen .actions{display:flex}
 .record.chosen>svg{display:none}
 .record .selectRecord{-webkit-tap-highlight-color:transparent;display:block;width:100%;text-align:left;color:inherit;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-height:32px}
@@ -237,10 +238,35 @@ button[hidden]{display:none}
 .taskTools button{user-select:none;-webkit-user-select:none}#copyPicked{margin-left:12px;-webkit-tap-highlight-color:transparent}
 #copyPicked svg{width:21px;height:21px}
 #deletePicked{font-size:14px;color:var(--muted)}
+#copyTasks svg{display:none}
+#copyTasks:after{content:'選取'}
+.taskLine,.pickLine{display:flex;align-items:center;border-bottom:1px solid var(--rule);min-height:45px}
+.taskLine .record,#panel .pickLine .pickTask{flex:1;min-width:0;border:0}
+.taskLine .contents{flex:1}
+.taskLine .record>svg,.taskLine:has(.chosen) .copyOne{display:none}
+#panel .taskLine>label{display:flex;align-items:center;min-height:44px;padding:0 15px 0 8px;margin-left:-8px}
+.taskLine .record{align-items:center}
+.taskLine .selectRecord{display:flex;align-items:center;justify-content:flex-start}
+.taskLine input{width:18px;height:18px;margin:0}
+.taskLine:has(input:checked) .selectRecord{text-decoration:line-through;color:var(--muted)}
+.copyOne{flex:none;color:var(--muted);margin-right:-10px}
+.copyOne svg{width:19px;height:19px}
+.taskLine .record{color:var(--ink);--thumb:44px}
+.taskLine .record .actions button{min-width:38px}
+dialog #undoBar{position:sticky;bottom:0;margin:0;z-index:3}
+#panel .pickLine .pickTask,.taskLine .record{min-height:44px;padding-block:2px}
+.plainList{--thumb:48px}
+.plainList .record{align-items:center;border-bottom:1px solid var(--rule);color:var(--ink)}
+.plainList .contents{flex:1}
+.plainList .record>svg{display:none}
+.record:is(.chosen,.editing){flex-wrap:wrap}
+.record:is(.chosen,.editing) .contents{flex:1 1 0;min-width:0}
+.recordedAt{font:400 11px/15px system-ui;color:var(--muted);font-variant-numeric:tabular-nums}
+.record .recordedAt{flex:0 0 100%;margin:0;text-align:left;padding-bottom:2px}
 </style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="分類" onclick="library()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachmentProgress" role="status" class="muted"></div><div id="composer"><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
 <div id="undoBar" hidden><span role="status"></span><button>復原</button></div><footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
-<dialog><div class="bar"><button id="catBack" aria-label="返回分類" onclick="library()" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><button hidden id="copyTasks" onclick="selectTasks()" title="選取待辦以複製或刪除" aria-label="選取待辦以複製或刪除"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg></button><button id="gear" aria-label="設定" onclick="menu()" hidden><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.9 1.8v4.9l2 2-2 3.5-2.5-1.2-2 .9L14 22h-4l-.6-2.5-2-.9-2.4 1.2-2-3.5 2-2V9.4L3 7.6l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg></button><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
+<dialog><div class="bar"><button id="catBack" aria-label="返回分類" onclick="library()" hidden><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2></h2><button hidden id="copyTasks" onclick="selectTasks()" title="選取項目" aria-label="選取項目"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg></button><button id="gear" aria-label="設定" onclick="menu()" hidden><svg viewBox="0 0 24 24"><path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2 3.5-1.9 1.8v4.9l2 2-2 3.5-2.5-1.2-2 .9L14 22h-4l-.6-2.5-2-.9-2.4 1.2-2-3.5 2-2V9.4L3 7.6l2-3.5 2.4 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.4"/></svg></button><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
 <dialog id="viewer" aria-label="檢視照片"><nav><button aria-label="關閉照片" onclick="viewer.close()">×</button><span id="position" aria-live="polite"></span><button id="prev" aria-label="上一張" onclick="goPage(page-1)">‹</button><button id="next" aria-label="下一張" onclick="goPage(page+1)">›</button></nav><div id="strip"></div><p id="caption"></p></dialog>
 <script src="app.js"></script><script src="transfer.js"></script></html>

@@ -142,6 +142,9 @@ function openThumbnail(button,id,index){
 }
 function selectRecord(el,selected){
  el.classList.toggle('chosen',selected)
+ el.querySelector('.recordedAt')?.remove()
+ const entry=selected&&get(+el.dataset.record)
+ if(entry)el.insertAdjacentHTML('beforeend',recordedAt(entry))
  const textButton=el.querySelector('.selectRecord')
  if(textButton){
   textButton.setAttribute('aria-expanded',String(selected))
@@ -162,10 +165,11 @@ function oldNote(n,exampleRow=false){
 let undoTimer
 function offerUndo(message,undo){
  const bar=$('#undoBar')
+ if($('#taskList'))box.append(bar)
  clearTimeout(undoTimer)
  bar.hidden=false
  bar.querySelector('span').textContent=message
- bar.querySelector('button').onclick=()=>{hideUndo();undo()}
+ bar.querySelector('button').onclick=()=>{hideUndo();undo();if($("#taskList"))group(taskCategory)}
  undoTimer=setTimeout(hideUndo,7000)
 }
 function hideUndo(){
@@ -188,7 +192,8 @@ function deleteRecord(id){
  }
  render()
 }
-function markEdited(n){
+function markEdited(n,el){
+ if(el.closest('#taskList')){render();return}
  n.cat='';n.done=false
  count();save()
 }
@@ -196,6 +201,15 @@ function endInline(el){
  const n=get(+el.dataset.record)
  if(!n)return
  el.outerHTML=oldNote(n)
+}
+function recordedAt(n){
+ // insert() encodes creation milliseconds in the ID. Never substitute session time.
+ const date=String(n.date||'')
+ const stamp=new Date(Math.floor(n.id/1000))
+ const timed=Number.isSafeInteger(n.id)&&n.id>=1e15&&day(stamp)===date
+ const pad=v=>String(v).padStart(2,'0')
+ const label=timed?date+' '+pad(stamp.getHours())+':'+pad(stamp.getMinutes()):date
+ return label?'<small class="recordedAt">'+escapeText(label)+'</small>':''
 }
 function inlineEdit(el){
  let n=get(+el.dataset.record)
@@ -208,7 +222,7 @@ function inlineEdit(el){
   el.dataset.record=n.id;save();count()
  }
  el.classList.add('editing')
- el.innerHTML='<span class="contents"><div class="mediaEdit"></div><textarea aria-label="編輯文字" rows="1" placeholder="輸入說明…"></textarea></span><button class="acceptEdit" aria-label="完成編輯">'+ico('已整理')+'</button>'
+ el.innerHTML='<span class="contents"><div class="mediaEdit"></div><textarea aria-label="編輯文字" rows="1" placeholder="輸入說明…"></textarea></span><button class="acceptEdit" aria-label="完成編輯">'+ico('已整理')+'</button>'+recordedAt(n)
  const field=el.querySelector('textarea')
  const media=el.querySelector('.mediaEdit')
  function resize(){field.style.height='auto';field.style.height=field.scrollHeight+'px'}
@@ -224,13 +238,13 @@ function inlineEdit(el){
     delete n.pic;delete n.morePics;delete n.file
     if(list.length){n.pic=list[0];n.morePics=list.slice(1)}
     if(!attached(n)&&!field.value.trim()){
-     Object.assign(n,previous);deleteRecord(String(n.id));return
+     Object.assign(n,previous);if(el.closest("#taskList"))deleteTask(n);else deleteRecord(String(n.id));return
     }
-    n.text=field.value;markEdited(n);refreshMedia()
+    n.text=field.value;markEdited(n,el);refreshMedia()
     offerUndo('已移除附件',()=>{
      if(!notes.includes(n))return
-     Object.assign(n,previous);markEdited(n)
-     if(el.isConnected)refreshMedia();else render()
+     Object.assign(n,previous);markEdited(n,el)
+     if(el.isConnected&&el.contains(media))refreshMedia();else if($('#taskList'))group(taskCategory);else render()
     })
    }
   })
@@ -240,7 +254,7 @@ function inlineEdit(el){
  field.oninput=()=>{
   resize()
   if(!field.value.trim()&&!attached(n))return
-  n.text=field.value;markEdited(n)
+  n.text=field.value;markEdited(n,el)
  }
  const done=()=>{if(!field.value.trim()&&!attached(n)){field.value=n.text}endInline(el)}
  el.querySelector('.acceptEdit').onclick=done
@@ -248,16 +262,18 @@ function inlineEdit(el){
  refreshMedia();resize();field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
 }
 document.addEventListener('click',e=>{
- if(box.open||viewer.open||e.target.closest('#undoBar'))return
+ if(viewer.open||e.target.closest('#undoBar'))return
+ if(box.open&&!$('#taskList'))return
+ if(box.open&&taskCategory<3)return taskClick(e)
  const el=e.target.closest('.record')
- const active=$('.record.chosen')
+ const active=$(box.open?'#taskList .record.chosen':'main .record.chosen')
  if(active&&active!==el){
   if(active.classList.contains('editing'))endInline(active)
   else selectRecord(active,false)
  }
  if(!el||!el.isConnected||el.classList.contains('editing'))return
  const action=e.target.closest('[data-action]')?.dataset.action
- if(action==='delete')return deleteRecord(el.dataset.record)
+ if(action==='delete')return box.open?deleteTask(get(+el.dataset.record)):deleteRecord(el.dataset.record)
  if(action==='edit'||active===el)return inlineEdit(el)
  selectRecord(el,true)
 })
@@ -304,15 +320,15 @@ w.addEventListener('keydown',e=>shift=e.shiftKey)
 w.onkeyup=w.onblur=()=>shift=false
 function show(title,html,nav=''){
  $('#copyTasks').hidden=nav!=='tasks'
- $('#catBack').onclick=nav==='pick'?()=>group(0):library
- $('#catBack').setAttribute('aria-label',nav==='pick'?'返回待辦':'返回分類')
+ $('#catBack').onclick=nav==='pick'?()=>group(taskCategory):library
+ $('#catBack').setAttribute('aria-label',nav==='pick'?'返回'+cats[taskCategory]:'返回分類')
  $('#gear').hidden=nav!=='categories'
  $('#catBack').hidden=!['back','tasks','pick'].includes(nav)
  $('h2').textContent=title;panel.innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
 function row(title,fn,tag='›'){return '<button class="row" onclick="'+fn+'"><span>'+escapeText(title)+'</span><i>'+escapeText(tag)+'</i></button>'}
 function ok(title,fn){return '<button class="primary" onclick="'+fn+'">'+title+'</button>'}
 function edit(id){if(draft)finish();let n=get(id);if(!n)return
-show('原始筆記','<p class="muted">'+n.date+'　'+(n.cat||'未整理')+'</p>'+(n.file?row(n.file.name,'downloadFile('+id+')','下載'):preview(n))+'<textarea rows="4" aria-label="內容">'+escapeText(n.text)+'</textarea>'+ok('儲存修改','update('+id+')')+'<button class="danger" onclick="removeNote('+id+')">刪除這則</button>')}
+show('原始筆記','<p class="muted">'+recordedAt(n)+'　'+(n.cat||'未整理')+'</p>'+(n.file?row(n.file.name,'downloadFile('+id+')','下載'):preview(n))+'<textarea rows="4" aria-label="內容">'+escapeText(n.text)+'</textarea>'+ok('儲存修改','update('+id+')')+'<button class="danger" onclick="removeNote('+id+')">刪除這則</button>')}
 function update(id){let n=get(id),v=$('dialog textarea').value.trim();if(!v&&!attached(n))return;if(n.text!==v){n.text=v;n.cat='';n.done=false}render();box.close()}
 function removeNote(id){show('刪除這則筆記？','已確認的整理歷史會保留。'+ok('確認刪除','notes.splice(notes.indexOf(get('+id+')),1);render();box.close()'))}
 function menu(){
@@ -329,16 +345,45 @@ function library(){
  show('分類','<div class="categories"><section>'+rows.slice(0,3).join('')+'</section><section>'+rows.slice(3).join('')+'</section><section>'+row('未整理','pendingList()',pending().length)+'</section></div>','categories')
 }
 function pendingList(){
- show('未整理',pending().map(n=>note(n)).join('')||'<p>目前沒有未整理的筆記</p>','back')
+ group(cats.length)
 }
+let taskCategory=0
 function taskTitle(n){
- return (n.text?.trim()||n.file?.name||(n.pic?'圖片待辦':'未命名待辦')).replace(/[\r\n\t\u2028\u2029]+/g,' ')
+ return (n.text?.trim()||n.file?.name||(n.pic?'圖片':'未命名項目')).replace(/[\r\n\t\u2028\u2029]+/g,' ')
+}
+function copyIcon(){
+ return '<button class="copyOne" aria-label="複製文字">'+$('#copyTasks svg').outerHTML+'</button>'
+}
+function taskRow(n){
+ return '<div class="taskLine" data-id="'+n.id+'"><label><input type="checkbox" aria-label="完成 '+escapeText(taskTitle(n))+'" '+(n.done?'checked':'')+' onchange="get('+n.id+').done=this.checked;save()"></label>'+oldNote(n)+copyIcon()+'</div>'
+}
+function deleteTask(n){
+ deleteRecord(String(n.id))
+ group(taskCategory)
+}
+function taskClick(e){
+ const line=e.target.closest('.taskLine')
+ const active=$('#taskList .chosen')
+ const el=line?.querySelector('.record')
+ if(active&&active!==el){
+  if(active.classList.contains('editing'))endInline(active)
+  else selectRecord(active,false)
+ }
+ if(!el||!el.isConnected||el.classList.contains('editing')||e.target.closest('label'))return
+ const n=get(+line.dataset.id)
+ const action=e.target.closest('[data-action]')?.dataset.action
+ if(action==='delete')return deleteTask(n)
+ if(action==='edit'||(active===el&&e.target.closest('.selectRecord')))return inlineEdit(el)
+ if(e.target.closest('.thumb')&&active===el)return
+ selectRecord(el,true)
+ copyTasksForNotion(n)
 }
 function selectTasks(){
- const list=notes.filter(n=>n.cat===cats[0])
- show('選取待辦',list.length?'<div class="taskTools"><label><input type="checkbox" id="allTasks">全選</label><button disabled id="deletePicked" onclick="deletePickedTasks()">刪除原筆記</button><button disabled id="copyPicked" aria-label="複製所選待辦" onclick="copyTasksForNotion()">'+$('#copyTasks svg').outerHTML+'</button></div>'+
- list.map(n=>'<label class="pickTask"><input type="checkbox" value="'+n.id+'"><span>'+escapeText(taskTitle(n))+'</span>'+(n.done?'<small>已完成</small>':'')+'</label>').join(''):'<p>還沒有待辦</p>','pick')
+ const list=notes.filter(n=>n.cat===cats[taskCategory])
+ show(cats[taskCategory],list.length?'<div class="taskTools"><label><input type="checkbox" id="allTasks">全選</label><button disabled id="deletePicked" onclick="deletePickedTasks()">刪除原筆記</button><button disabled id="copyPicked" aria-label="複製所選項目" onclick="copyTasksForNotion()">'+$('#copyTasks svg').outerHTML+'</button></div>'+
+ list.map(n=>'<div class="pickLine"><label class="pickTask"><input type="checkbox" value="'+n.id+'"><span>'+escapeText(taskTitle(n))+'</span></label>'+copyIcon()+'</div>').join(''):'<p>清單目前是空的</p>','pick')
  if(!list.length)return
+ panel.querySelectorAll('.copyOne').forEach((btn,i)=>btn.onclick=()=>copyTasksForNotion(list[i]))
  const counter=document.createElement('span')
  counter.id='pickedCount'
  counter.setAttribute('aria-live','polite')
@@ -357,7 +402,7 @@ function selectTasks(){
 }
 function pickedTasks(){
  const ids=new Set(Array.from(panel.querySelectorAll('.pickTask input:checked'),c=>Number(c.value)))
- return notes.filter(n=>n.cat===cats[0]&&ids.has(n.id))
+ return notes.filter(n=>n.cat===cats[taskCategory]&&ids.has(n.id))
 }
 function deletePickedTasks(){
  const selected=new Set(pickedTasks())
@@ -373,8 +418,8 @@ function deletePickedTasks(){
   render()
  })
 }
-async function copyTasksForNotion(){
- const titles=pickedTasks().map(taskTitle)
+async function copyTasksForNotion(single){
+ const titles=single?[taskTitle(single)]:pickedTasks().map(taskTitle)
  const result=document.createElement('span')
  result.id='copyResult'
  result.setAttribute('role','status')
@@ -388,7 +433,8 @@ async function copyTasksForNotion(){
  const text=titles.join('\n')
  const html='<table><tbody>'+titles.map(t=>'<tr><td>'+escapeText(t)+'</td></tr>').join('')+'</tbody></table>'
  try{
-  if(navigator.clipboard?.write&&window.ClipboardItem){
+  if(single)await navigator.clipboard.writeText(text)
+  else if(navigator.clipboard?.write&&window.ClipboardItem){
    await navigator.clipboard.write([new ClipboardItem({
     'text/plain':new Blob([text],{type:'text/plain'}),
     'text/html':new Blob([html],{type:'text/html'})
@@ -397,13 +443,23 @@ async function copyTasksForNotion(){
   notify('已複製 '+titles.length+' 項')
  }catch{
   if(!result.isConnected||!box.open)return
-  show('手動複製','<p>無法存取剪貼簿，請全選下方文字並複製。</p><textarea readonly rows="8" aria-label="已選待辦"></textarea>'+row('返回待辦','group(0)'))
+  show('手動複製','<p>無法存取剪貼簿，請全選下方文字並複製。</p><textarea readonly rows="8" aria-label="已選項目"></textarea>'+row('返回'+cats[taskCategory],'group(taskCategory)'))
   const field=panel.querySelector('textarea')
   field.value=text
   field.select()
  }
 }
-function group(i){let list=notes.filter(n=>n.cat===cats[i]);show(cats[i],(list.map(n=>note(n)+(i===0||i===2?'<label><input type="checkbox" '+(n.done?'checked':'')+' onchange="get('+n.id+').done=this.checked;save()">已完成</label>':i===1?row('移出清單，保留原文','get('+n.id+').cat=cats[7];render();group(1)'):'')).join('')||'<p>還沒有筆記</p>'),i===0?'tasks':'back')}
+function group(i){
+ taskCategory=i
+ const unfiled=i===cats.length
+ if(unfiled&&draft)finish()
+ const list=unfiled?pending():notes.filter(n=>n.cat===cats[i])
+ if(i<3){
+  return show(cats[i],'<div id="taskList">'+(list.map(taskRow).join('')||'<p>清單目前是空的</p>')+'</div>','tasks')
+ }
+ const empty=unfiled?'目前沒有未整理的筆記':'還沒有筆記'
+ show(unfiled?'未整理':cats[i],'<div id="taskList" class="plainList">'+(list.map(n=>oldNote(n)).join('')||'<p>'+empty+'</p>')+'</div>','back')
+}
 function confirmReview(){let sels=panel.querySelectorAll('select');batch.forEach((n,i)=>n.cat=sels[i].value);data.history.unshift({summary:summaryText,time:new Date().toLocaleString('zh-TW'),items:batch.map(n=>({text:brief(n).text,id:n.id,cat:n.cat})),ideas:Array.from(panel.querySelectorAll('input:checked'),e=>e.parentNode.textContent)});render();show('已整理 '+batch.length+' 則',row('查看本次摘要','detail(0)')+row('瀏覽分類','library()')+ok('回到筆記','box.close()'))}
 function historyView(){show('整理歷史',data.history.map((b,i)=>row(b.time,'detail('+i+')',b.items.length+' 則')).join('')||'<p>確認整理後，這裡會保留每次的結果。</p>')}
 function detail(i){let b=data.history[i];if(b.imported)return importedDetail(b);show('整理摘要','<div class="muted">'+b.time+'</div><p>'+escapeText(b.summary||'')+'</p>'+cats.map(c=>{let list=b.items.filter(x=>x.cat===c);return list.length?'<h3>'+c+'</h3>'+list.map(n=>get(n.id)?row(n.text,'edit('+n.id+')','原文'):'<p>'+escapeText(n.text)+'</p>').join(''):''}).join('')+b.ideas.map(s=>'<p>'+escapeText(s)+'</p>').join('')+row('所有歷史','historyView()'))}
@@ -487,7 +543,7 @@ const providers={
 const selected=()=>data.provider==='openai'?providers.openai:providers.gemini
 const hasKey=p=>!!(p.saved||p.token)
 let batch=[],summaryText='',request
-box.addEventListener('close',()=>{request?.abort();if(!box.open)panel.replaceChildren()})
+box.addEventListener('close',()=>{if(box.contains($('#undoBar')))$('footer').before($('#undoBar'));request?.abort();if(!box.open)panel.replaceChildren()})
 async function remember(p,value){
  let record
  if(value){
