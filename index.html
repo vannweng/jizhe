@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fbfcf9"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="180.png"><link rel="icon" href="192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.openai.com; img-src 'self' data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'"><title>記著</title>
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#fbfcf9"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="180.png"><link rel="icon" href="192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.openai.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'"><title>記著</title>
 <style>
 *{box-sizing:border-box}body{--bg:#fbfcf9;--text:#202d26;--green:#38614f;--dim:#667169;--line:#dfe5df;--light:#e8efe9;--outside:#e7ebe6;margin:0;background:var(--outside);color:var(--text);font:16px/1.6 -apple-system,"PingFang TC",sans-serif}
 body.dark{--bg:#191f1b;--text:#edf4ee;--dim:#abb8ae;--green:#abd6be;--line:#38443b;--light:#28382e;--outside:#111612;color-scheme:dark}
@@ -23,9 +23,22 @@ header{padding-block:4px}footer{padding-block:6px 12px}aside{padding-inline:26px
 #active+#past h3:first-child{margin-top:0}
 button:disabled{opacity:.5}
 body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,var(--vh,100dvh))}button{touch-action:manipulation}
+
+#status{font-size:13px;color:var(--dim);margin-left:12px}
+#done{background:var(--green);color:var(--bg);padding:0 17px;border-radius:24px;margin-left:14px}
+[hidden]{display:none!important}
+#sort{margin-left:auto}
+#past .note{align-items:center;gap:6px;padding:0;min-height:36px}
+.more{min-height:36px;margin-right:-12px;font-size:20px;color:var(--dim)}
+.upload{position:relative;overflow:hidden}
+.upload input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.upload:focus-within{outline:2px solid var(--green)}
+#active{cursor:text}
+#write{scroll-margin:12px}
+#secretError{color:var(--text)}
 </style>
 <main><header><strong>記著</strong><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
-<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><textarea id="write" rows="1" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><div id="past"></div></aside>
-<footer><button aria-label="新增" onclick="add()"></button><button id="sort" onclick="review()"></button></footer></main>
+<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><textarea id="write" rows="1" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><div id="past"></div></aside>
+<footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button><button hidden id="done" onclick="completeEntry()">完成</button></footer></main>
 <dialog><div class="bar"><h2></h2><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
 <script src="app.js"></script></html>
