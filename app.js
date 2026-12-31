@@ -354,8 +354,23 @@ function taskTitle(n){
 function copyIcon(){
  return '<button class="copyOne" aria-label="複製文字">'+$('#copyTasks svg').outerHTML+'</button>'
 }
+function orderedTasks(i){
+ // Sort a filtered copy so unchecking restores the original note order.
+ return notes.filter(n=>n.cat===cats[i]).sort((a,b)=>Number(!!a.done)-Number(!!b.done))
+}
+function toggleTask(input){
+ const line=input.closest('.taskLine')
+ const n=get(+line.dataset.id)
+ n.done=input.checked
+ save()
+ const list=orderedTasks(taskCategory)
+ const next=list[list.indexOf(n)+1]
+ const parent=line.parentElement
+ const anchor=next?parent.querySelector('[data-id="'+next.id+'"]'):null
+ if(line.nextElementSibling!==anchor)parent.insertBefore(line,anchor)
+}
 function taskRow(n){
- return '<div class="taskLine" data-id="'+n.id+'"><label><input type="checkbox" aria-label="完成 '+escapeText(taskTitle(n))+'" '+(n.done?'checked':'')+' onchange="get('+n.id+').done=this.checked;save()"></label>'+oldNote(n)+copyIcon()+'</div>'
+ return '<div class="taskLine" data-id="'+n.id+'"><label><input type="checkbox" aria-label="完成 '+escapeText(taskTitle(n))+'" '+(n.done?'checked':'')+' onchange="toggleTask(this)"></label>'+oldNote(n)+copyIcon()+'</div>'
 }
 function deleteTask(n){
  deleteRecord(String(n.id))
@@ -379,7 +394,7 @@ function taskClick(e){
  copyTasksForNotion(n)
 }
 function selectTasks(){
- const list=notes.filter(n=>n.cat===cats[taskCategory])
+ const list=orderedTasks(taskCategory)
  show(cats[taskCategory],list.length?'<div class="taskTools"><label><input type="checkbox" id="allTasks">全選</label><button disabled id="deletePicked" onclick="deletePickedTasks()">刪除原筆記</button><button disabled id="copyPicked" aria-label="複製所選項目" onclick="copyTasksForNotion()">'+$('#copyTasks svg').outerHTML+'</button></div>'+
  list.map(n=>'<div class="pickLine"><label class="pickTask"><input type="checkbox" value="'+n.id+'"><span>'+escapeText(taskTitle(n))+'</span></label>'+copyIcon()+'</div>').join(''):'<p>清單目前是空的</p>','pick')
  if(!list.length)return
@@ -402,7 +417,7 @@ function selectTasks(){
 }
 function pickedTasks(){
  const ids=new Set(Array.from(panel.querySelectorAll('.pickTask input:checked'),c=>Number(c.value)))
- return notes.filter(n=>n.cat===cats[taskCategory]&&ids.has(n.id))
+ return orderedTasks(taskCategory).filter(n=>ids.has(n.id))
 }
 function deletePickedTasks(){
  const selected=new Set(pickedTasks())
@@ -453,7 +468,7 @@ function group(i){
  taskCategory=i
  const unfiled=i===cats.length
  if(unfiled&&draft)finish()
- const list=unfiled?pending():notes.filter(n=>n.cat===cats[i])
+ const list=i<3?orderedTasks(i):unfiled?pending():notes.filter(n=>n.cat===cats[i])
  if(i<3){
   return show(cats[i],'<div id="taskList">'+(list.map(taskRow).join('')||'<p>清單目前是空的</p>')+'</div>','tasks')
  }
