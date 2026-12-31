@@ -46,7 +46,7 @@ body.dark {
 }
 *{box-sizing:border-box}body{margin:0;background:var(--surface);color:var(--ink);font:16px/1.6 -apple-system,"PingFang TC",sans-serif}
 main{margin:auto;max-width:460px;height:100dvh;background:var(--paper);display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header,footer,.bar{display:flex;align-items:center;padding:9px 18px;flex:none}strong{color:var(--accent);font-size:15px;margin-right:auto}
+header,footer,.bar{display:flex;align-items:center;padding:9px 18px;flex:none}#refresh{color:var(--accent);font-size:15px;font-weight:700;margin-right:auto;justify-content:flex-start}
 button,textarea,input,select{border:none;font:inherit;color:inherit;background:none;padding:0}button{cursor:pointer;min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;color:var(--accent)}button:active{opacity:.6}header button{color:var(--ink)}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
 aside{padding:0 30px 32px;overflow:auto;flex:1}h1{margin:12px 0 18px;line-height:1.45;font-size:32px}small,h3{font-size:14px;color:var(--muted);font-weight:400}small{margin-left:12px}h3{margin:32px 0 12px;color:var(--accent)}
@@ -122,7 +122,7 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 .photoEntry { padding-top: 10px; }
 .photoEntry .note { padding-top: 0; min-height: 30px; }
 </style>
-<main><header><strong>記著</strong><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
+<main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
 <footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
 <dialog><div class="bar"><h2></h2><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>

@@ -1,12 +1,19 @@
 const paths={選單:'M3 7h18M3 12h18M3 17h12',搜尋:'M17 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 16l6 6',新增:'M12 3v18M3 12h18',手寫:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',整理:'M10 4Q10 13 2 14Q10 14 10 22Q11 14 18 14Q10 13 10 4ZM19 2v6M16 5h6',已整理:'M4 12l5 5L20 6'}
 const $=s=>document.querySelector(s),box=$('dialog'),panel=$('#panel'),w=$('#write'),key='jizhe-v1',day=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('/'),escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),ico=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
-document.querySelectorAll('main button[aria-label]:not(#done)').forEach(b=>b.innerHTML=ico(b.getAttribute('aria-label')))
+document.querySelectorAll('main button[aria-label]:not(#done,#refresh)').forEach(b=>b.innerHTML=ico(b.getAttribute('aria-label')))
 function ago(n){let d=new Date();d.setDate(d.getDate()-n);return day(d)}
 
 let sid=Date.now(),data={notes:[],history:[],theme:'跟隨系統'},db,ready=false
-let change=0
+let change=0, savedChange=0, refreshing=false
+function refreshBook(){
+ if(!ready||refreshing)return
+ if(savedChange===change){location.reload();return}
+ refreshing=true
+ $('main').inert=true
+ save()
+}
 const statusText=$('#status')
-function warn(){ statusText.textContent='未儲存'; $('#warning').textContent='未能儲存，請保持頁面開啟並匯出備份' }
+function warn(){ if(refreshing){refreshing=false;$('main').inert=false} statusText.textContent='未儲存'; $('#warning').textContent='未能儲存，請保持頁面開啟並匯出備份' }
 function start(){
  const req=indexedDB.open(key,1)
  req.onupgradeneeded=()=>req.result.createObjectStore('book')
@@ -30,8 +37,8 @@ function save(){
  const current=++change
  statusText.textContent='儲存中…'
  const tx=db.transaction('book','readwrite')
- tx.onabort=warn
- tx.oncomplete=()=>{if(current===change){$('#warning').textContent='';statusText.textContent='已儲存'}}
+ tx.onabort=()=>{if(current===change)warn()}
+ tx.oncomplete=()=>{if(current===change){$('#warning').textContent='';statusText.textContent='已儲存';savedChange=current;if(refreshing)location.reload()}}
  tx.objectStore('book').put(data,'current')
  }catch{warn()}
 }
