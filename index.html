@@ -108,6 +108,19 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 #viewer nav{display:flex;align-items:center;justify-content:space-between;padding:6px 12px}
 #caption{text-align:center;max-height:18dvh;overflow:auto;margin:12px 24px}
 #prev{margin-left:auto}
+
+/* One rule per entry, shared by all photos and their caption. */
+#past > .note, #fresh > .entry, #panel > .note, #results > .note, .photoEntry {
+  border-bottom: 1px solid var(--rule);
+  border-bottom-color: color-mix(in srgb, var(--rule) 74%, transparent);
+}
+#fresh > .entry { padding: 2px 0; }
+#fresh:not(:empty) { margin-bottom: 4px; }
+#past > .note:has(.photos) { padding: 10px 0 8px; }
+#fresh .entry:has(.photos) { padding: 7px 0 5px; }
+#past .photos, #fresh .photos, .photoEntry .photos { margin: 0 0 4px; }
+.photoEntry { padding-top: 10px; }
+.photoEntry .note { padding-top: 0; min-height: 30px; }
 </style>
 <main><header><strong>記著</strong><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>

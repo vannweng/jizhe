@@ -41,7 +41,7 @@ function palette(name){return getComputedStyle(document.body).getPropertyValue('
 media.onchange=theme;theme()
 function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());const total=pending().length;$('#sort').innerHTML=ico('整理')+total;$('#sort').setAttribute('aria-label','整理 '+total+' 則')}
 function note(n){
- if(n.pic)return '<div>'+preview(n)+'<button class="note" onclick="edit('+n.id+')">'+escapeText(n.text||'圖片')+'</button></div>'
+ if(n.pic)return '<div class="photoEntry">'+preview(n)+'<button class="note" onclick="edit('+n.id+')">'+escapeText(n.text||'圖片')+'</button></div>'
  return '<button class="note" onclick="edit('+n.id+')"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
 let draft
 const attached=n=>!!(n?.pic||n?.file)
@@ -108,7 +108,7 @@ function completeEntry(){
 function render(persist=true){
 let today=day(),d=new Date()
 $('h1').innerHTML='今天<small>'+ (d.getMonth()+1)+' 月 '+d.getDate()+' 日　星期'+'日一二三四五六'[d.getDay()]+'</small>'
-$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>asset(n)).join('')
+$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>'<div class="entry">'+asset(n)+'</div>').join('')
 const caption=attached(draft)
 $('#attachment').innerHTML=caption?asset(draft,true):''
 w.placeholder=caption?(draft.pic?'圖片說明…':'檔案說明…'):'記點什麼…'
