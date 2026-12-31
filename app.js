@@ -40,23 +40,37 @@ function theme(){document.body.classList.toggle('dark',data.theme==='深色'||da
 function palette(name){return getComputedStyle(document.body).getPropertyValue('--'+name).trim()}
 media.onchange=theme;theme()
 function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());const total=pending().length;$('#sort').innerHTML=ico('整理')+total;$('#sort').setAttribute('aria-label','整理 '+total+' 則')}
-function note(n){return '<button class="note" onclick="edit('+n.id+')"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
+function note(n){
+ if(n.pic)return '<div>'+preview(n)+'<button class="note" onclick="edit('+n.id+')">'+escapeText(n.text||'圖片')+'</button></div>'
+ return '<button class="note" onclick="edit('+n.id+')"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
 let draft
 const attached=n=>!!(n?.pic||n?.file)
-function preview(n){
- if(n.pic)return '<img alt="圖片" src="'+n.pic+'">'
+const pictures=n=>[n.pic,...(n.morePics||[])]
+function preview(n,editing=false){
+ if(n.pic){
+  const list=pictures(n)
+  return '<span class="photos cols'+Math.min(3,list.length)+'">'+list.map((url,i)=>
+   '<span class="tile"><button class="thumb" aria-label="放大第 '+(i+1)+' 張圖片" onclick="enlarge('+n.id+','+i+')"><img loading="lazy" alt="" src="'+url+'"></button>'+
+   (editing?'<button class="remove" aria-label="移除第 '+(i+1)+' 張圖片" onclick="detach('+n.id+','+i+')">×</button>':'')+'</span>').join('')+'</span>'
+ }
  if(n.file)return '<span class="file">▤　'+escapeText(n.file.name)+'</span>'
  return ''
 }
 function asset(n,current=false){
+ if(n.pic)return preview(n,true)+(current?'':'<button class="note" onclick="edit('+n.id+')">'+escapeText(n.text||'編輯說明')+'</button>')
  if(!attached(n))return note(n)
  const content=current?'<div class="preview">'+preview(n)+'</div>':note(n)
  return '<div class="asset">'+content+'<button class="remove" aria-label="移除附件" onclick="detach('+n.id+')">×</button></div>'
 }
-function detach(id){
+function detach(id,index=0){
  const n=get(id)
  if(!n)return
- delete n.pic;delete n.file
+ if(n.pic){
+  const list=pictures(n)
+  list.splice(index,1)
+  if(list.length){n.pic=list.shift();n.morePics=list;render();return}
+ }
+ delete n.morePics;delete n.pic;delete n.file
  if(!n.text.trim()){
   notes.splice(notes.indexOf(n),1)
   if(draft===n)draft=null
@@ -112,7 +126,7 @@ function finish(){draft=null;w.value='';fit();render()}
 w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();w.scrollIntoView({block:'nearest'})}}
 
 document.addEventListener('visibilitychange',()=>{
- if(!ready||document.hidden||box.open)return
+ if(!ready||document.hidden||box.open||viewer.open)return
  sid=Date.now();draft=null;w.value='';fit();render(false);$('aside').scrollTop=0;focusEntry()
 })
 w.addEventListener('beforeinput',e=>{
@@ -137,11 +151,11 @@ function group(i){let list=notes.filter(n=>n.cat===cats[i]);show(cats[i],row('�
 function confirmReview(){let sels=panel.querySelectorAll('select');batch.forEach((n,i)=>n.cat=sels[i].value);data.history.unshift({summary:summaryText,time:new Date().toLocaleString('zh-TW'),items:batch.map(n=>({text:brief(n).text,id:n.id,cat:n.cat})),ideas:Array.from(panel.querySelectorAll('input:checked'),e=>e.parentNode.textContent)});render();show('已整理 '+batch.length+' 則',row('查看本次摘要','detail(0)')+row('瀏覽分類','library()')+ok('回到筆記','box.close()'))}
 function historyView(){show('整理歷史',data.history.map((b,i)=>row(b.time,'detail('+i+')',b.items.length+' 則')).join('')||'<p>確認整理後，這裡會保留每次的結果。</p>')}
 function detail(i){let b=data.history[i];show('整理摘要','<div class="muted">'+b.time+'</div><p>'+escapeText(b.summary||'')+'</p>'+cats.map(c=>{let list=b.items.filter(x=>x.cat===c);return list.length?'<h3>'+c+'</h3>'+list.map(n=>get(n.id)?row(n.text,'edit('+n.id+')','原文'):'<p>'+escapeText(n.text)+'</p>').join(''):''}).join('')+b.ideas.map(s=>'<p>'+escapeText(s)+'</p>').join('')+row('所有歷史','historyView()'))}
-function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" accept="image/*" onchange="pick(this)"><i>›</i></label><label class="row upload">檔案<input type="file" onchange="pick(this,true)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
+function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" multiple accept="image/*" onchange="pick(this)"><i>›</i></label><label class="row upload">檔案<input type="file" onchange="pick(this,true)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
 function pasteNotes(url=false){show(url?'收藏網址':'匯入文字','<textarea rows="5" placeholder="'+(url?'貼上網址，僅保存連結':'每行建立一則筆記')+'"></textarea>'+ok('加入筆記','importLines()'))}
 function importLines(){finish();let lines=$('dialog textarea').value.split(/\n/).map(x=>x.trim()).filter(Boolean);lines.forEach(x=>insert(x));render();box.close()}
 async function pick(input,asFile=false){
- const file=input.files?.[0]
+ const files=Array.from(input.files||[]),file=files[0]
  if(!file)return
  input.value=''
  if(asFile){
@@ -154,13 +168,26 @@ async function pick(input,asFile=false){
   reader.readAsDataURL(file)
   return
  }
- const url=URL.createObjectURL(file)
- const img=new Image()
+ const images=[]
+ let failed=0
  show('加入圖片','正在讀取…')
  const loading=panel.firstChild
+ for(const photo of files){
+  if(!box.open||panel.firstChild!==loading)return
+  loading.textContent='正在讀取 '+(images.length+failed+1)+' / '+files.length
+  try{images.push(await readPhoto(photo))}catch{failed++}
+ }
+ if(!box.open||panel.firstChild!==loading)return
+ if(!images.length)return show('無法讀取圖片','請改用 JPEG 或 PNG。'+row('重新選取','add()'))
+ const apply=()=>attach({pic:images[0],morePics:images.slice(1)})
+ if(!failed)return apply()
+ show('有 '+failed+' 張無法讀取',ok('加入其餘 '+images.length+' 張',''))
+ panel.querySelector('.primary').onclick=apply
+}
+async function readPhoto(file){
+ const url=URL.createObjectURL(file),img=new Image()
  try{
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url})
-  if(!box.open||panel.firstChild!==loading)return
   const canvas=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight))
   canvas.width=Math.max(1,Math.round(img.naturalWidth*scale))
   canvas.height=Math.max(1,Math.round(img.naturalHeight*scale))
@@ -169,8 +196,9 @@ async function pick(input,asFile=false){
   ctx.drawImage(img,0,0,canvas.width,canvas.height)
   const jpeg=canvas.toDataURL('image/jpeg',.88)
   if(!jpeg.startsWith('data:image/jpeg'))throw Error()
-  attach({pic:jpeg})
- }catch{if(box.open&&panel.firstChild===loading)show('無法讀取圖片','請改用 JPEG 或 PNG。'+row('重新選取','add()'))}
+  canvas.width=canvas.height=0
+  return jpeg
+ }
  finally{URL.revokeObjectURL(url)}
 }
 function draw(){show('手寫草圖','<canvas width="800" height="700"></canvas><button onclick="draw()">清空</button>'+ok('插入草圖','storeDrawing()'));let c=$('canvas'),ctx=c.getContext('2d');ctx.strokeStyle=palette('ink');c.style.background=palette('paper');ctx.lineWidth=4;ctx.lineCap='round';function point(e){return [e.offsetX*800/c.clientWidth,e.offsetY*700/c.clientHeight]}c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e))};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){ctx.lineTo(...point(e));ctx.stroke()}}}
@@ -271,3 +299,35 @@ if(window.visualViewport){
  let resize=()=>document.documentElement.style.setProperty('--vh',visualViewport.height+'px')
  visualViewport.addEventListener('resize',resize);resize()
 }
+
+const viewer=$('#viewer'),strip=$('#strip')
+let page=0
+function enlarge(id,i){
+ const n=get(id)
+ const list=pictures(n)
+ strip.innerHTML=list.map((url,j)=>'<img alt="第 '+(j+1)+' 張圖片" src="'+url+'">').join('')
+ $('#caption').textContent=n.text
+ viewer.showModal()
+ goPage(i)
+}
+function updatePage(){
+ const total=strip.children.length
+ $('#position').textContent=total>1?(page+1)+' / '+total:''
+ $('#prev').disabled=page===0
+ $('#next').disabled=page===total-1
+ $('#prev').hidden=$('#next').hidden=total===1
+}
+function goPage(i){
+ page=Math.min(strip.children.length-1,Math.max(0,i))
+ strip.scrollLeft=strip.clientWidth*page
+ updatePage()
+}
+strip.onscroll=()=>{
+ if(viewer.open&&strip.clientWidth){page=Math.round(strip.scrollLeft/strip.clientWidth);updatePage()}
+}
+viewer.onkeydown=e=>{
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();goPage(page+(e.key==='ArrowRight'?1:-1))
+ }
+}
+viewer.onclose=()=>strip.replaceChildren()
