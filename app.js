@@ -134,7 +134,7 @@ function downloadFile(id){
  a.download=f.name;a.click()
 }
 function oldNote(n){
- return '<div class="note"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?ico('已整理'):'')+'<button class="more" aria-label="查看原始筆記" onclick="edit('+n.id+')">⋯</button></div>'
+ return '<div class="note"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?ico('已整理'):'')+'<button class="more" aria-label="查看原始筆記" onclick="edit('+n.id+')">×</button></div>'
 }
 function focusEntry(){
  w.focus({preventScroll:true})
