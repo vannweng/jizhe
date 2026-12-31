@@ -85,14 +85,14 @@ function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());c
 function note(n){
  if(n.pic)return '<div class="photoEntry">'+preview(n)+'<button class="note" onclick="edit('+n.id+')">'+escapeText(n.text||'圖片')+'</button></div>'
  return '<button class="note" onclick="edit('+n.id+')"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
-let draft
+let draft,loadingCaption=null
 const attached=n=>!!(n?.pic||n?.file)
 const pictures=n=>[n.pic,...(n.morePics||[])]
-function preview(n,editing=false){
+function preview(n,editing=false,record=false){
  if(n.pic){
   const list=pictures(n)
-  return '<span class="photos cols'+Math.min(3,list.length)+'">'+list.map((url,i)=>
-   '<span class="tile"><button class="thumb" aria-label="放大第 '+(i+1)+' 張圖片" onclick="enlarge('+n.id+','+i+')"><img loading="lazy" alt="" src="'+url+'"></button>'+
+  return '<span data-total="'+list.length+'" class="photos cols'+Math.min(3,list.length)+'">'+list.map((url,i)=>
+   '<span class="tile"><button class="thumb" aria-label="'+(record?'顯示圖片操作':'放大第 '+(i+1)+' 張圖片')+'" onclick="openThumbnail(this,'+n.id+','+i+')"><img loading="lazy" alt="" src="'+url+'">'+(record?'<span class="lens" aria-hidden="true">'+ico('搜尋')+'</span>':'')+'</button>'+
    (editing?'<button class="remove" aria-label="移除第 '+(i+1)+' 張圖片" onclick="detach('+n.id+','+i+')">×</button>':'')+'</span>').join('')+'</span>'
  }
  if(n.file)return '<span class="file">▤　'+escapeText(n.file.name)+'</span>'
@@ -133,13 +133,29 @@ function downloadFile(id){
  a.href='data:application/octet-stream;base64,'+f.base64
  a.download=f.name;a.click()
 }
+function openThumbnail(button,id,index){
+ const record=button.closest('.record')
+ if(!record||record.classList.contains('editing')||record.classList.contains('chosen')||
+    (matchMedia('(hover:hover) and (pointer:fine)').matches&&record.matches(':hover')))enlarge(id,index)
+}
+function selectRecord(el,selected){
+ el.classList.toggle('chosen',selected)
+ const textButton=el.querySelector('.selectRecord')
+ if(textButton){
+  textButton.setAttribute('aria-expanded',String(selected))
+  textButton.title=selected?'編輯筆記':'顯示操作'
+ }
+ const thumb=el.querySelector('.thumb')
+ if(thumb){
+  thumb.setAttribute('aria-label',selected?'放大圖片':'顯示圖片操作')
+  thumb.setAttribute('aria-expanded',String(selected))
+ }
+}
 function oldNote(n,exampleRow=false){
  const id=exampleRow?'example':n.id
- const photoOnly=n.pic&&!n.text.trim()
- const trigger='<button class="selectRecord'+(photoOnly?' photoMenu':'')+'" aria-expanded="false" title="顯示操作"'+
-  (photoOnly?' aria-label="圖片筆記操作"':'')+'>'+(photoOnly?'⋯':escapeText(n.text||''))+'</button>'
- return '<div class="note record" data-record="'+id+'"><span class="contents">'+preview(n)+
-  (photoOnly?'':trigger)+'</span>'+(n.cat?ico('已整理'):'')+(photoOnly?trigger:'')+
+ const trigger=n.pic&&!n.text.trim()?'':'<button class="selectRecord" aria-expanded="false" title="顯示操作">'+escapeText(n.text||'')+'</button>'
+ return '<div class="note record" data-record="'+id+'"><span class="contents">'+preview(n,false,true)+
+  trigger+'</span>'+(n.cat?ico('已整理'):'')+
   '<div class="actions"><button data-action="edit" aria-label="編輯筆記">'+ico('手寫')+'</button><button data-action="delete" aria-label="刪除原文">×</button></div></div>'
 }
 let undoTimer
@@ -197,6 +213,7 @@ function inlineEdit(el){
  function resize(){field.style.height='auto';field.style.height=field.scrollHeight+'px'}
  function refreshMedia(){
   media.innerHTML=(n.file?'<button class="file" onclick="downloadFile('+n.id+')">'+escapeText(n.file.name)+' ↓</button>':preview(n,true))+(n.file?'<button class="remove" aria-label="移除檔案">×</button>':'')
+  resize()
   media.querySelectorAll('.remove').forEach((button,index)=>{
    button.onclick=e=>{
     e.stopPropagation()
@@ -235,13 +252,13 @@ document.addEventListener('click',e=>{
  const active=$('.record.chosen')
  if(active&&active!==el){
   if(active.classList.contains('editing'))endInline(active)
-  else{active.classList.remove('chosen');active.querySelector('.selectRecord').setAttribute('aria-expanded','false')}
+  else selectRecord(active,false)
  }
- if(!el||!el.isConnected||el.classList.contains('editing')||e.target.closest('.thumb'))return
+ if(!el||!el.isConnected||el.classList.contains('editing'))return
  const action=e.target.closest('[data-action]')?.dataset.action
  if(action==='delete')return deleteRecord(el.dataset.record)
- if(action==='edit')return inlineEdit(el)
- el.querySelector('.selectRecord').setAttribute('aria-expanded',String(el.classList.toggle('chosen')))
+ if(action==='edit'||active===el)return inlineEdit(el)
+ selectRecord(el,true)
 })
 function focusEntry(){
  w.focus({preventScroll:true})
@@ -258,9 +275,9 @@ function render(persist=true){
 let today=day(),d=new Date()
 $('h1').innerHTML='今天<small>'+ (d.getMonth()+1)+' 月 '+d.getDate()+' 日　星期'+'日一二三四五六'[d.getDay()]+'</small>'
 $('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>'<div class="entry">'+oldNote(n)+'</div>').join('')
-const caption=attached(draft)
-$('#attachment').innerHTML=caption?asset(draft,true):''
-w.placeholder=caption?(draft.pic?'圖片說明…':'檔案說明…'):'記點什麼…'
+const caption=attached(draft)||!!loadingCaption
+$('#attachment').innerHTML=attached(draft)?asset(draft,true):''
+w.placeholder=loadingCaption?.placeholder||(caption?(draft.pic?'圖片說明…':'檔案說明…'):'記點什麼…')
 w.setAttribute('aria-label',caption?'附件說明':'新筆記')
 w.classList.toggle('caption',caption)
 fit()
@@ -270,12 +287,12 @@ if(prev!==n.date){prev=n.date;let [y,m,a]=prev.split('/');html+='<h3>'+(prev===a
 $('#past').innerHTML=html+(data.example?example():'');count();if(persist)save()}
 function insert(text,pic){let id=Date.now()*1000;while(get(id))id++;let n={text,id,date:day(),sid,pic},i=notes.findIndex(x=>x.sid!==sid||x.date!==n.date);notes.splice(i<0?notes.length:i,0,n);return n}
 function fit(){w.style.height='27px';w.style.height=w.scrollHeight+'px'}
-w.oninput=()=>{if(w.value.trim()||attached(draft)){draft??=insert('');draft.text=w.value}else if(draft){notes.splice(notes.indexOf(draft),1);draft=null}fit();save();count()}
-function finish(){draft=null;w.value='';fit();render()}
+w.oninput=()=>{if(w.value.trim()||attached(draft)){draft??=insert('');draft.text=w.value}else if(draft){notes.splice(notes.indexOf(draft),1);draft=null}if(loadingCaption)loadingCaption.note=draft;fit();save();count()}
+function finish(){loadingCaption=null;draft=null;w.value='';fit();render()}
 w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();revealEditor()}}
 
 document.addEventListener('visibilitychange',()=>{
- if(!ready||document.hidden||box.open||viewer.open)return
+ if(!ready||document.hidden||box.open||viewer.open||loadingCaption)return
  sid=Date.now();draft=null;w.value='';fit();render(false);$('aside').scrollTop=0;focusEntry()
 })
 w.addEventListener('beforeinput',e=>{
@@ -307,31 +324,53 @@ async function pick(input,asFile=false){
  const files=Array.from(input.files||[]),file=files[0]
  if(!file)return
  input.value=''
- if(asFile){
-  show('加入檔案','正在讀取…')
-  const loading=panel.firstChild,reader=new FileReader()
-  reader.onload=()=>{
-   if(box.open&&panel.firstChild===loading)attach({file:{name:file.name,base64:reader.result.split(',')[1]}})
+ // Focus in the native chooser's change event, before decoding or reading files.
+ const job={placeholder:asFile?'檔案說明…':'圖片說明…'}
+ loadingCaption=job
+ box.close()
+ w.placeholder=job.placeholder
+ w.setAttribute('aria-label',job.placeholder.slice(0,-1))
+ w.classList.add('caption')
+ focusEntry()
+ revealEditor()
+ const progress=$('#attachmentProgress')
+ progress.textContent='正在讀取附件…'
+ const controls=document.querySelectorAll('header button,footer button')
+ controls.forEach(button=>button.disabled=true)
+ try{
+  let fields,failed=0
+  if(asFile){
+   const base64=await new Promise((resolve,reject)=>{
+    const reader=new FileReader()
+    reader.onload=()=>resolve(reader.result.split(',')[1])
+    reader.onerror=reader.onabort=reject
+    reader.readAsDataURL(file)
+   })
+   fields={file:{name:file.name,base64}}
+  }else{
+   const images=[]
+   for(const photo of files){
+    progress.textContent='正在讀取 '+(images.length+failed+1)+' / '+files.length
+    try{images.push(await readPhoto(photo))}catch{failed++}
+   }
+   if(!images.length)throw Error()
+   fields={pic:images[0],morePics:images.slice(1)}
   }
-  reader.onerror=()=>{if(box.open&&panel.firstChild===loading)show('無法讀取檔案',row('重新選取','add()'))}
-  reader.readAsDataURL(file)
-  return
+  const current=loadingCaption===job
+  if(job.note&&!notes.includes(job.note))return
+  const target=Object.assign(job.note||insert(''),fields)
+  if(current){draft=target;loadingCaption=null}
+  render()
+  if(current)revealEditor()
+  if(failed)show('有 '+failed+' 張圖片無法讀取','其餘圖片與說明已保留。')
+ }catch{
+  if(loadingCaption===job)loadingCaption=null
+  render()
+  show(asFile?'無法讀取檔案':'無法讀取圖片','已輸入的文字會保留。'+row('重新選取','add()'))
+ }finally{
+  progress.textContent=''
+  controls.forEach(button=>button.disabled=false)
  }
- const images=[]
- let failed=0
- show('加入圖片','正在讀取…')
- const loading=panel.firstChild
- for(const photo of files){
-  if(!box.open||panel.firstChild!==loading)return
-  loading.textContent='正在讀取 '+(images.length+failed+1)+' / '+files.length
-  try{images.push(await readPhoto(photo))}catch{failed++}
- }
- if(!box.open||panel.firstChild!==loading)return
- if(!images.length)return show('無法讀取圖片','請改用 JPEG 或 PNG。'+row('重新選取','add()'))
- const apply=()=>attach({pic:images[0],morePics:images.slice(1)})
- if(!failed)return apply()
- show('有 '+failed+' 張無法讀取',ok('加入其餘 '+images.length+' 張',''))
- panel.querySelector('.primary').onclick=apply
 }
 async function readPhoto(file){
  const url=URL.createObjectURL(file),img=new Image()

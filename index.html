@@ -138,8 +138,14 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 .record.chosen .actions{display:flex}
 .record.chosen>svg{display:none}
 .record .selectRecord{-webkit-tap-highlight-color:transparent;display:block;width:100%;text-align:left;color:inherit;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-height:32px}
-#past .record>.photoMenu,#fresh .record>.photoMenu{width:44px;flex:none;text-align:center;color:var(--control);font-size:21px;min-height:44px}
-.record.chosen>.photoMenu{display:none}
+.record .thumb{position:relative;-webkit-tap-highlight-color:transparent}
+.record .lens{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0;background:#1c1a1738;border-radius:7px}
+.record .lens svg{width:21px;height:21px;color:#f7f6f2;filter:drop-shadow(0 1px 2px #1c1a1799)}
+.record.chosen .lens{opacity:1}
+@media(hover:hover) and (pointer:fine){
+ .record:hover .lens{opacity:1}
+ .record .thumb{cursor:zoom-in}
+}
 .record .selectRecord:empty{min-height:0}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 main{position:fixed;top:var(--view-top,0px);left:0;right:0}
@@ -157,9 +163,45 @@ aside{min-height:0;overscroll-behavior-y:contain}
 .record .contents{display:block;min-width:0}
 #undoBar{display:flex;align-items:center;justify-content:space-between;padding:0 14px;margin:0 16px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:14px}
 #undoBar button{color:inherit;font-weight:600}
+
+/* Match the thumbnail to two text lines at each type size. */
+#past{--thumb:48px}
+#fresh{--thumb:54px}
+#composer{--thumb:50px}
+.photoEntry,.suggestion,.editing{--thumb:50px}
+#composer:has(.photos),.record .contents:has(.photos),.photoEntry,.suggestion:has(.photos) blockquote{
+ display:flex;align-items:center;gap:12px;min-width:0
+}
+#composer:has(.photos) #write,.contents:has(.photos) .selectRecord,.contents:has(.photos) textarea,.photoEntry .note{
+ flex:1;min-width:0
+}
+#active #write.caption{padding-right:31px}
+.record .contents:has(.photos) .selectRecord{line-height:inherit}
+#past .record:has(.photos){padding-block:7px}
+.photoEntry{padding-block:7px}
+.photoEntry .note{padding:0;line-height:25px}
+:is(.record,#attachment,.photoEntry,.suggestion) .photos{
+ display:block;position:relative;flex:none;width:var(--thumb);margin:0
+}
+:is(.record,#attachment,.photoEntry,.suggestion) .photos .thumb img{
+ width:var(--thumb);height:var(--thumb);max-height:none;object-fit:cover;border-radius:7px
+}
+:is(.record,#attachment,.photoEntry,.suggestion) .thumb{height:var(--thumb);min-height:0}
+.record:not(.editing) .tile:not(:first-child),.photoEntry .tile:not(:first-child),.suggestion .tile:not(:first-child){display:none}
+:is(.record:not(.editing),.photoEntry,.suggestion) .photos:not(.cols1)::after{
+ content:attr(data-total);position:absolute;right:2px;bottom:2px;pointer-events:none;
+ font:600 12px/18px system-ui;text-align:center;min-width:18px;
+ border-radius:5px;background:#1c1a17db;color:#f7f6f2
+}
+.record.editing .mediaEdit:has(.photos),#attachment:has(.photos){
+ flex:none;max-height:164px;overflow-y:auto;padding:5px 6px 5px 0;margin:-5px -6px -5px 0
+}
+:is(.editing,#attachment) .tile+.tile{margin-top:7px}
+:is(.editing,#attachment) .tile .remove{top:-6px;right:-6px;min-height:28px;min-width:28px;font-size:17px;background:radial-gradient(circle,var(--sheet) 10px,transparent 11px)}
+.suggestion:has(.photos) blockquote{line-height:25px}
 </style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
-<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
+<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachmentProgress" role="status" class="muted"></div><div id="composer"><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
 <div id="undoBar" hidden><span role="status"></span><button>復原</button></div><footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
 <dialog><div class="bar"><h2></h2><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
 <dialog id="viewer" aria-label="檢視照片"><nav><button aria-label="關閉照片" onclick="viewer.close()">×</button><span id="position" aria-live="polite"></span><button id="prev" aria-label="上一張" onclick="goPage(page-1)">‹</button><button id="next" aria-label="下一張" onclick="goPage(page+1)">›</button></nav><div id="strip"></div><p id="caption"></p></dialog>

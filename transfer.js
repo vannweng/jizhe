@@ -112,7 +112,7 @@ function previewDelta(){
     const n=get(x.id)
     html+='<section class="suggestion"><label><input type="checkbox" data-note="'+x.id+'">'+escapeText(x.title)+'</label>'+
      '<div class="muted">'+escapeText(n.date)+(x.cleanup?' · 建議清理':'')+'</div>'+
-     (n.pic?preview(n):'')+'<blockquote>'+escapeText(n.text||n.file?.name||'圖片')+'</blockquote>'+
+     '<blockquote>'+(n.pic?preview(n):'')+'<span>'+escapeText(n.text||n.file?.name||'圖片')+'</span></blockquote>'+
      '<p>'+escapeText(x.reason)+'</p>'+(x.question?'<p class="question">'+escapeText(x.question)+'</p>':'')+
      '<select aria-label="分類" data-cat="'+x.id+'">'+cats.map(c=>'<option '+(x.category===c?'selected':'')+'>'+c+'</option>').join('')+'</select></section>'
    }
