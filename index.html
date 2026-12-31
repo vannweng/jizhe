@@ -181,22 +181,20 @@ aside{min-height:0;overscroll-behavior-y:contain}
 .photoEntry{padding-block:7px}
 .photoEntry .note{padding:0;line-height:25px}
 :is(.record,#attachment,.photoEntry,.suggestion) .photos{
- display:block;position:relative;flex:none;width:var(--thumb);margin:0
+ display:flex;position:relative;flex:none;width:max-content;max-width:60%;overflow-x:auto;gap:6px;margin:0;scrollbar-width:none
 }
 :is(.record,#attachment,.photoEntry,.suggestion) .photos .thumb img{
  width:var(--thumb);height:var(--thumb);max-height:none;object-fit:cover;border-radius:7px
 }
 :is(.record,#attachment,.photoEntry,.suggestion) .thumb{height:var(--thumb);min-height:0}
-.record:not(.editing) .tile:not(:first-child),.photoEntry .tile:not(:first-child),.suggestion .tile:not(:first-child){display:none}
-:is(.record:not(.editing),.photoEntry,.suggestion) .photos:not(.cols1)::after{
- content:attr(data-total);position:absolute;right:2px;bottom:2px;pointer-events:none;
- font:600 12px/18px system-ui;text-align:center;min-width:18px;
- border-radius:5px;background:#1c1a17db;color:#f7f6f2
-}
+.photos .tile{flex:0 0 var(--thumb)}
+.record .contents:has(.photos):not(:has(.selectRecord,textarea)) .photos{max-width:100%}
 .record.editing .mediaEdit:has(.photos),#attachment:has(.photos){
- flex:none;max-height:164px;overflow-y:auto;padding:5px 6px 5px 0;margin:-5px -6px -5px 0
+ flex:none;min-width:0;max-width:56%
 }
-:is(.editing,#attachment) .tile+.tile{margin-top:7px}
+:is(.record.editing,#attachment) .photos{
+ max-width:100%;padding:6px 6px 0 0;margin:-6px 0 0;gap:9px
+}
 :is(.editing,#attachment) .tile .remove{top:-6px;right:-6px;min-height:28px;min-width:28px;font-size:17px;background:radial-gradient(circle,var(--sheet) 10px,transparent 11px)}
 .suggestion:has(.photos) blockquote{line-height:25px}
 
