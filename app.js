@@ -1,6 +1,6 @@
 const paths={選單:'M3 7h18M3 12h18M3 17h12',搜尋:'M17 10.5a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 16l6 6',新增:'M12 3v18M3 12h18',手寫:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4',整理:'M10 4Q10 13 2 14Q10 14 10 22Q11 14 18 14Q10 13 10 4ZM19 2v6M16 5h6',已整理:'M4 12l5 5L20 6'}
 const $=s=>document.querySelector(s),box=$('dialog'),panel=$('#panel'),w=$('#write'),key='jizhe-v1',day=(d=new Date())=>[d.getFullYear(),d.getMonth()+1,d.getDate()].join('/'),escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),ico=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
-document.querySelectorAll('main button[aria-label]').forEach(b=>b.innerHTML=ico(b.getAttribute('aria-label')))
+document.querySelectorAll('main button[aria-label]:not(#done)').forEach(b=>b.innerHTML=ico(b.getAttribute('aria-label')))
 function ago(n){let d=new Date();d.setDate(d.getDate()-n);return day(d)}
 
 let sid=Date.now(),data={notes:[],history:[],theme:'跟隨系統'},db,ready=false
@@ -19,6 +19,7 @@ function start(){
  read.onerror=warn
  read.onsuccess=()=>{
  if(read.result)Object.assign(data,read.result)
+ if(data.example===undefined)data.example=!data.notes.length&&!data.history.length
  notes=data.notes;ready=true;theme();render(false);$('main').inert=false;focusEntry()
  }
  }
@@ -38,17 +39,52 @@ let notes=data.notes,get=id=>notes.find(n=>n.id===id),pending=()=>notes.filter(n
 function theme(){document.body.classList.toggle('dark',data.theme==='深色'||data.theme==='跟隨系統'&&media.matches);document.querySelector('meta[name=theme-color]').content=palette('paper')}
 function palette(name){return getComputedStyle(document.body).getPropertyValue('--'+name).trim()}
 media.onchange=theme;theme()
-function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());$('#sort').innerHTML=ico('整理')+'整理 '+pending().length}
-function note(n){return '<button class="note" onclick="edit('+n.id+')"><span>'+escapeText(n.text)+(n.pic?'<img alt="附件" src="'+n.pic+'">':'')+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
+function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());const total=pending().length;$('#sort').innerHTML=ico('整理')+total;$('#sort').setAttribute('aria-label','整理 '+total+' 則')}
+function note(n){return '<button class="note" onclick="edit('+n.id+')"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
 let draft
+const attached=n=>!!(n?.pic||n?.file)
+function preview(n){
+ if(n.pic)return '<img alt="圖片" src="'+n.pic+'">'
+ if(n.file)return '<span class="file">▤　'+escapeText(n.file.name)+'</span>'
+ return ''
+}
+function asset(n,current=false){
+ if(!attached(n))return note(n)
+ const content=current?'<div class="preview">'+preview(n)+'</div>':note(n)
+ return '<div class="asset">'+content+'<button class="remove" aria-label="移除附件" onclick="detach('+n.id+')">×</button></div>'
+}
+function detach(id){
+ const n=get(id)
+ if(!n)return
+ delete n.pic;delete n.file
+ if(!n.text.trim()){
+  notes.splice(notes.indexOf(n),1)
+  if(draft===n)draft=null
+ }
+ render();focusEntry()
+}
+function attach(fields){
+ draft=Object.assign(insert(''),fields)
+ box.close();render();focusEntry()
+ w.scrollIntoView({block:'nearest'})
+}
+function example(){
+ return '<h3>11/16</h3><div class="note"><span>設計記著All-in-one筆記本</span><button class="more" aria-label="刪除範例" onclick="data.example=false;render()">×</button></div>'
+}
+function downloadFile(id){
+ const f=get(id).file
+ const a=document.createElement('a')
+ a.href='data:application/octet-stream;base64,'+f.base64
+ a.download=f.name;a.click()
+}
 function oldNote(n){
- return '<div class="note"><span>'+escapeText(n.text)+(n.pic?'<img alt="附件" src="'+n.pic+'">':'')+'</span>'+(n.cat?ico('已整理'):'')+'<button class="more" aria-label="查看原始筆記" onclick="edit('+n.id+')">⋯</button></div>'
+ return '<div class="note"><span>'+preview(n)+escapeText(n.text)+'</span>'+(n.cat?ico('已整理'):'')+'<button class="more" aria-label="查看原始筆記" onclick="edit('+n.id+')">⋯</button></div>'
 }
 function focusEntry(){
  w.focus({preventScroll:true})
  w.setSelectionRange(w.value.length,w.value.length)
 }
-$('#active').onclick=e=>{if(!e.target.closest('button'))focusEntry()}
+$('#active').onclick=e=>{if(e.target!==w&&!e.target.closest('button'))focusEntry()}
 function completeEntry(){
  w.blur()
  sid=Math.max(Date.now(),sid+1)
@@ -58,14 +94,20 @@ function completeEntry(){
 function render(persist=true){
 let today=day(),d=new Date()
 $('h1').innerHTML='今天<small>'+ (d.getMonth()+1)+' 月 '+d.getDate()+' 日　星期'+'日一二三四五六'[d.getDay()]+'</small>'
-$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(note).join('')
+$('#fresh').innerHTML=notes.filter(n=>n.sid===sid&&n.date===today&&n!==draft).map(n=>asset(n)).join('')
+const caption=attached(draft)
+$('#attachment').innerHTML=caption?asset(draft,true):''
+w.placeholder=caption?(draft.pic?'圖片說明…':'檔案說明…'):'記點什麼…'
+w.setAttribute('aria-label',caption?'附件說明':'新筆記')
+w.classList.toggle('caption',caption)
+fit()
 let prev=today,html=''
 for(let n of notes){if(n===draft||n.sid===sid&&n.date===today)continue
 if(prev!==n.date){prev=n.date;let [y,m,a]=prev.split('/');html+='<h3>'+(prev===ago(1)?'昨天　':'')+(y!=d.getFullYear()?y+' 年 ':'')+m+' 月 '+a+' 日</h3>'}html+=oldNote(n)}
-$('#past').innerHTML=html;count();if(persist)save()}
+$('#past').innerHTML=html+(data.example?example():'');count();if(persist)save()}
 function insert(text,pic){let id=Date.now()*1000;while(get(id))id++;let n={text,id,date:day(),sid,pic},i=notes.findIndex(x=>x.sid!==sid||x.date!==n.date);notes.splice(i<0?notes.length:i,0,n);return n}
 function fit(){w.style.height='27px';w.style.height=w.scrollHeight+'px'}
-w.oninput=()=>{if(w.value.trim()){draft??=insert('');draft.text=w.value}else if(draft){notes.splice(notes.indexOf(draft),1);draft=null}fit();save();count()}
+w.oninput=()=>{if(w.value.trim()||attached(draft)){draft??=insert('');draft.text=w.value}else if(draft){notes.splice(notes.indexOf(draft),1);draft=null}fit();save();count()}
 function finish(){draft=null;w.value='';fit();render()}
 w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();w.scrollIntoView({block:'nearest'})}}
 
@@ -83,8 +125,8 @@ function show(title,html){$('h2').textContent=title;panel.innerHTML=html;if(!box
 function row(title,fn,tag='›'){return '<button class="row" onclick="'+fn+'"><span>'+escapeText(title)+'</span><i>'+escapeText(tag)+'</i></button>'}
 function ok(title,fn){return '<button class="primary" onclick="'+fn+'">'+title+'</button>'}
 function edit(id){if(draft)finish();let n=get(id);if(!n)return
-show('原始筆記','<p class="muted">'+n.date+'　'+(n.cat||'未整理')+'</p>'+(n.pic?'<img src="'+n.pic+'">':'')+'<textarea rows="4" aria-label="內容">'+escapeText(n.text)+'</textarea>'+ok('儲存修改','update('+id+')')+'<button class="danger" onclick="removeNote('+id+')">刪除這則</button>')}
-function update(id){let n=get(id),v=$('dialog textarea').value.trim();if(!v)return;if(n.text!==v){n.text=v;n.cat='';n.done=false}render();box.close()}
+show('原始筆記','<p class="muted">'+n.date+'　'+(n.cat||'未整理')+'</p>'+(n.file?row(n.file.name,'downloadFile('+id+')','下載'):preview(n))+'<textarea rows="4" aria-label="內容">'+escapeText(n.text)+'</textarea>'+ok('儲存修改','update('+id+')')+'<button class="danger" onclick="removeNote('+id+')">刪除這則</button>')}
+function update(id){let n=get(id),v=$('dialog textarea').value.trim();if(!v&&!attached(n))return;if(n.text!==v){n.text=v;n.cat='';n.done=false}render();box.close()}
 function removeNote(id){show('刪除這則筆記？','已確認的整理歷史會保留。'+ok('確認刪除','notes.splice(notes.indexOf(get('+id+')),1);render();box.close()'))}
 function menu(){show('記著',row('AI 設定','settings()',remembered?'已加密儲存':token?'本次已設定':'OpenAI')+row('分類','library()')+row('整理歷史','historyView() ',data.history.length)+row('匯入文字','pasteNotes()')+row('匯出備份','backup()')+'<label>外觀<select onchange="data.theme=this.value;theme();save()">'+['跟隨系統','淺色','深色'].map(t=>'<option '+(t===data.theme?'selected':'')+'>'+t+'</option>').join('')+'</select></label><p class="muted">筆記僅存在這部裝置。清除網站資料前請匯出備份。</p>')}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download='記著.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
@@ -92,16 +134,26 @@ function search(){show('搜尋','<input type="search" aria-label="搜尋筆記" 
 const cats=['待辦','想買的東西','想做的事','人物','旅行','收藏','靈感','生活紀錄']
 function library(){show('分類',cats.map((c,i)=>row(c,'group('+i+')',notes.filter(n=>n.cat===c).length)).join('')+row('整理歷史','historyView()'))}
 function group(i){let list=notes.filter(n=>n.cat===cats[i]);show(cats[i],row('所有分類','library()','返回')+(list.map(n=>note(n)+(i===0||i===2?'<label><input type="checkbox" '+(n.done?'checked':'')+' onchange="get('+n.id+').done=this.checked;save()">已完成</label>':i===1?row('移出清單，保留原文','get('+n.id+').cat=cats[7];render();group(1)'):'')).join('')||'<p>還沒有筆記</p>'))}
-function confirmReview(){let sels=panel.querySelectorAll('select');batch.forEach((n,i)=>n.cat=sels[i].value);data.history.unshift({summary:summaryText,time:new Date().toLocaleString('zh-TW'),items:batch.map(({text,id,cat})=>({text,id,cat})),ideas:Array.from(panel.querySelectorAll('input:checked'),e=>e.parentNode.textContent)});render();show('已整理 '+batch.length+' 則',row('查看本次摘要','detail(0)')+row('瀏覽分類','library()')+ok('回到筆記','box.close()'))}
+function confirmReview(){let sels=panel.querySelectorAll('select');batch.forEach((n,i)=>n.cat=sels[i].value);data.history.unshift({summary:summaryText,time:new Date().toLocaleString('zh-TW'),items:batch.map(n=>({text:brief(n).text,id:n.id,cat:n.cat})),ideas:Array.from(panel.querySelectorAll('input:checked'),e=>e.parentNode.textContent)});render();show('已整理 '+batch.length+' 則',row('查看本次摘要','detail(0)')+row('瀏覽分類','library()')+ok('回到筆記','box.close()'))}
 function historyView(){show('整理歷史',data.history.map((b,i)=>row(b.time,'detail('+i+')',b.items.length+' 則')).join('')||'<p>確認整理後，這裡會保留每次的結果。</p>')}
 function detail(i){let b=data.history[i];show('整理摘要','<div class="muted">'+b.time+'</div><p>'+escapeText(b.summary||'')+'</p>'+cats.map(c=>{let list=b.items.filter(x=>x.cat===c);return list.length?'<h3>'+c+'</h3>'+list.map(n=>get(n.id)?row(n.text,'edit('+n.id+')','原文'):'<p>'+escapeText(n.text)+'</p>').join(''):''}).join('')+b.ideas.map(s=>'<p>'+escapeText(s)+'</p>').join('')+row('所有歷史','historyView()'))}
-function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" accept="image/*" onchange="pick(this)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
+function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" accept="image/*" onchange="pick(this)"><i>›</i></label><label class="row upload">檔案<input type="file" onchange="pick(this,true)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
 function pasteNotes(url=false){show(url?'收藏網址':'匯入文字','<textarea rows="5" placeholder="'+(url?'貼上網址，僅保存連結':'每行建立一則筆記')+'"></textarea>'+ok('加入筆記','importLines()'))}
 function importLines(){finish();let lines=$('dialog textarea').value.split(/\n/).map(x=>x.trim()).filter(Boolean);lines.forEach(x=>insert(x));render();box.close()}
-async function pick(input){
+async function pick(input,asFile=false){
  const file=input.files?.[0]
  if(!file)return
  input.value=''
+ if(asFile){
+  show('加入檔案','正在讀取…')
+  const loading=panel.firstChild,reader=new FileReader()
+  reader.onload=()=>{
+   if(box.open&&panel.firstChild===loading)attach({file:{name:file.name,base64:reader.result.split(',')[1]}})
+  }
+  reader.onerror=()=>{if(box.open&&panel.firstChild===loading)show('無法讀取檔案',row('重新選取','add()'))}
+  reader.readAsDataURL(file)
+  return
+ }
  const url=URL.createObjectURL(file)
  const img=new Image()
  show('加入圖片','正在讀取…')
@@ -117,12 +169,12 @@ async function pick(input){
   ctx.drawImage(img,0,0,canvas.width,canvas.height)
   const jpeg=canvas.toDataURL('image/jpeg',.88)
   if(!jpeg.startsWith('data:image/jpeg'))throw Error()
-  insert('圖片',jpeg);render();box.close()
+  attach({pic:jpeg})
  }catch{if(box.open&&panel.firstChild===loading)show('無法讀取圖片','請改用 JPEG 或 PNG。'+row('重新選取','add()'))}
  finally{URL.revokeObjectURL(url)}
 }
 function draw(){show('手寫草圖','<canvas width="800" height="700"></canvas><button onclick="draw()">清空</button>'+ok('插入草圖','storeDrawing()'));let c=$('canvas'),ctx=c.getContext('2d');ctx.strokeStyle=palette('ink');c.style.background=palette('paper');ctx.lineWidth=4;ctx.lineCap='round';function point(e){return [e.offsetX*800/c.clientWidth,e.offsetY*700/c.clientHeight]}c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e))};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){ctx.lineTo(...point(e));ctx.stroke()}}}
-function storeDrawing(){let c=$('canvas'),ctx=c.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle=c.style.backgroundColor;ctx.fillRect(0,0,800,700);insert('手寫草圖',c.toDataURL());render();box.close()}
+function storeDrawing(){let c=$('canvas'),ctx=c.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle=c.style.backgroundColor;ctx.fillRect(0,0,800,700);attach({pic:c.toDataURL()})}
 let token='',batch=[],summaryText='',request
 box.addEventListener('close',()=>{request?.abort();panel.replaceChildren()})
 let remembered=false
@@ -191,7 +243,7 @@ async function ai(task,payload,done){
  }catch(e){if(box.open&&request===ctrl)show('AI 未完成','<p>'+escapeText(e.name==='AbortError'?'等待逾時':e.name==='Error'?e.message:'連線或回覆異常，請稍後重試')+'。原文已保留。</p>'+row('AI 設定','settings()'))}
  finally{clearTimeout(timer)}
 }
-const brief=n=>({date:n.date,text:n.text,category:n.cat})
+const brief=n=>({date:n.date,text:n.text||(n.pic?'圖片':'檔案'),category:n.cat})
 function review(){
  finish();batch=pending()
  if(!batch.length)return show('沒有待整理筆記',row('查看分類','library()')+row('整理歷史','historyView()'))
@@ -200,11 +252,11 @@ function review(){
  if(!Array.isArray(out.categories)||out.categories.length!==batch.length||!out.categories.every(c=>cats.includes(c))||typeof out.summary!=='string')throw Error('分類格式不完整，請重試')
  summaryText=out.summary
  let ideas=Array.isArray(out.ideas)?out.ideas.filter(x=>typeof x==='string').slice(0,2):[]
- show('整理 '+batch.length+' 則','<p>'+escapeText(summaryText)+'</p><details><summary>'+cats.map(c=>{let num=out.categories.filter(x=>x===c).length;return num?c+' '+num:''}).filter(Boolean).join('　')+'</summary>'+batch.map((n,i)=>'<label>'+escapeText(n.text)+'<select>'+cats.map(c=>'<option '+(out.categories[i]===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>').join('')+'</details>'+(ideas.length?'<h3>關聯與建議</h3>':'')+ideas.map(s=>'<label><input type="checkbox" checked>'+escapeText(s)+'</label>').join('')+ok('全部確認','confirmReview()'))
+ show('整理 '+batch.length+' 則','<p>'+escapeText(summaryText)+'</p><details><summary>'+cats.map(c=>{let num=out.categories.filter(x=>x===c).length;return num?c+' '+num:''}).filter(Boolean).join('　')+'</summary>'+batch.map((n,i)=>'<label>'+escapeText(brief(n).text)+'<select>'+cats.map(c=>'<option '+(out.categories[i]===c?'selected':'')+'>'+c+'</option>').join('')+'</select></label>').join('')+'</details>'+(ideas.length?'<h3>關聯與建議</h3>':'')+ideas.map(s=>'<label><input type="checkbox" checked>'+escapeText(s)+'</label>').join('')+ok('全部確認','confirmReview()'))
  })
 }
 function results(){
- let q=$('dialog input').value.trim().toLowerCase(),list=notes.filter(n=>n.text.toLowerCase().includes(q))
+ let q=$('dialog input').value.trim().toLowerCase(),list=notes.filter(n=>(n.text+' '+(n.file?.name||'')).toLowerCase().includes(q))
  $('#results').innerHTML=(q?row('詢問 AI','ask()'):'')+(list.map(note).join('')||'<p>沒有符合的筆記</p>')
 }
 function ask(q=$('dialog input').value.trim()){

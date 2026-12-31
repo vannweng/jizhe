@@ -70,7 +70,17 @@ button:disabled{opacity:.5}
 body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,var(--vh,100dvh))}button{touch-action:manipulation}
 
 #status{font-size:13px;color:var(--muted);margin-left:12px}
-#done{background:var(--accent);color:var(--paper);padding:0 17px;border-radius:24px;margin-left:14px}
+#active{position:relative}
+#active #write{min-height:54px;padding-right:40px}
+#done{position:absolute;bottom:1px;right:1px}
+#done svg{stroke-width:2.4}
+.asset{display:flex;align-items:flex-start;gap:5px}
+.asset .note,.asset .preview{flex:1;min-width:0}
+.asset img{max-height:145px;object-fit:contain;margin:4px 0}
+.file{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--accent);font-size:15px;padding:6px 0}
+.remove{font-size:23px;color:var(--muted);margin-right:-9px}
+#active #write.caption{font-size:16px;line-height:25px;min-height:50px}
+#sort{font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 #sort{margin-left:auto}
 #past .note{align-items:center;gap:6px;padding:0;min-height:36px}
@@ -83,7 +93,7 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 #secretError{color:var(--ink)}
 </style>
 <main><header><strong>記著</strong><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
-<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><textarea id="write" rows="1" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><div id="past"></div></aside>
-<footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button><button hidden id="done" onclick="completeEntry()">完成</button></footer></main>
+<div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
+<footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
 <dialog><div class="bar"><h2></h2><button onclick="box.close()">關閉</button></div><div id="panel"></div></dialog>
 <script src="app.js"></script></html>
