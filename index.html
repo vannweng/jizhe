@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceae5"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="180.png?v=4"><link rel="icon" href="192.png?v=4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.openai.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'"><title>記著</title>
+<!doctype html><html lang="zh-Hant"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eceae5"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="180.png?v=4"><link rel="icon" href="192.png?v=4"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.openai.com https://generativelanguage.googleapis.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'none'"><title>記著</title>
 <style>
 :root {
   --day-paper: #eceae5;
@@ -121,7 +121,7 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 #past .photos, #fresh .photos, .photoEntry .photos { margin: 0 0 4px; }
 .photoEntry { padding-top: 10px; }
 .photoEntry .note { padding-top: 0; min-height: 30px; }
-</style>
+#panel a{color:var(--accent);font-size:14px}#panel label{padding:7px 0}</style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
 <footer><button aria-label="新增" onclick="add()"></button><span role="status" id="status"></span><button id="sort" onclick="review()"></button></footer></main>
