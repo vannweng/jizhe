@@ -138,8 +138,16 @@ body{overflow:hidden}main{height:var(--vh,100dvh)}dialog{max-height:min(91dvh,va
 .record.chosen .actions{display:flex}
 .record.chosen>svg{display:none}
 .record .selectRecord{-webkit-tap-highlight-color:transparent;display:block;width:100%;text-align:left;color:inherit;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-height:32px}
-.record:has(.photos) .selectRecord:empty{min-height:25px}
-.record .selectRecord:empty:after{content:"圖片";font-size:14px;color:var(--muted)}
+#past .record>.photoMenu,#fresh .record>.photoMenu{width:44px;flex:none;text-align:center;color:var(--control);font-size:21px;min-height:44px}
+.record.chosen>.photoMenu{display:none}
+.record .selectRecord:empty{min-height:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+main{position:fixed;top:var(--view-top,0px);left:0;right:0}
+aside{min-height:0;overscroll-behavior-y:contain}
+.keyboard main{padding-bottom:0}
+.keyboard footer{padding-block:2px}
+.keyboard #active{margin-bottom:20px}
+.keyboard aside{padding-bottom:14px}
 .record .mediaEdit .file{min-width:0;flex:1;text-align:left;display:block}
 .record .actions button,.acceptEdit{min-height:40px;font-size:23px}
 .record .actions svg,.record .acceptEdit svg{width:19px;height:19px;color:var(--accent)}

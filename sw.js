@@ -1,4 +1,4 @@
-const cacheName='jizhe-14',files=['./','./index.html','./app.js','./transfer.js','./manifest.webmanifest','./192.png?v=4','./512.png?v=4','./180.png?v=4']
+const cacheName='jizhe-15',files=['./','./index.html','./app.js','./transfer.js','./manifest.webmanifest','./192.png?v=4','./512.png?v=4','./180.png?v=4']
 self.oninstall=e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(files.map(path=>new Request(new URL(path,self.location.href),{cache:'reload'})))

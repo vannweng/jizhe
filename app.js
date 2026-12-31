@@ -122,7 +122,7 @@ function detach(id,index=0){
 function attach(fields){
  draft=Object.assign(insert(''),fields)
  box.close();render();focusEntry()
- w.scrollIntoView({block:'nearest'})
+ revealEditor()
 }
 function example(){
  return '<h3>11/16</h3>'+oldNote({text:'設計記著All-in-one筆記本'},true)
@@ -135,9 +135,12 @@ function downloadFile(id){
 }
 function oldNote(n,exampleRow=false){
  const id=exampleRow?'example':n.id
+ const photoOnly=n.pic&&!n.text.trim()
+ const trigger='<button class="selectRecord'+(photoOnly?' photoMenu':'')+'" aria-expanded="false" title="顯示操作"'+
+  (photoOnly?' aria-label="圖片筆記操作"':'')+'>'+(photoOnly?'⋯':escapeText(n.text||''))+'</button>'
  return '<div class="note record" data-record="'+id+'"><span class="contents">'+preview(n)+
- '<button class="selectRecord" aria-expanded="false" title="顯示操作">'+escapeText(n.text||'')+'</button></span>'+
- (n.cat?ico('已整理'):'')+'<div class="actions"><button data-action="edit" aria-label="編輯筆記">'+ico('手寫')+'</button><button data-action="delete" aria-label="刪除原文">×</button></div></div>'
+  (photoOnly?'':trigger)+'</span>'+(n.cat?ico('已整理'):'')+(photoOnly?trigger:'')+
+  '<div class="actions"><button data-action="edit" aria-label="編輯筆記">'+ico('手寫')+'</button><button data-action="delete" aria-label="刪除原文">×</button></div></div>'
 }
 let undoTimer
 function offerUndo(message,undo){
@@ -224,7 +227,7 @@ function inlineEdit(el){
  const done=()=>{if(!field.value.trim()&&!attached(n)){field.value=n.text}endInline(el)}
  el.querySelector('.acceptEdit').onclick=done
  field.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();done()}}
- refreshMedia();resize();field.focus();field.setSelectionRange(field.value.length,field.value.length)
+ refreshMedia();resize();field.focus({preventScroll:true});field.setSelectionRange(field.value.length,field.value.length)
 }
 document.addEventListener('click',e=>{
  if(box.open||viewer.open||e.target.closest('#undoBar'))return
@@ -269,14 +272,14 @@ function insert(text,pic){let id=Date.now()*1000;while(get(id))id++;let n={text,
 function fit(){w.style.height='27px';w.style.height=w.scrollHeight+'px'}
 w.oninput=()=>{if(w.value.trim()||attached(draft)){draft??=insert('');draft.text=w.value}else if(draft){notes.splice(notes.indexOf(draft),1);draft=null}fit();save();count()}
 function finish(){draft=null;w.value='';fit();render()}
-w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();w.scrollIntoView({block:'nearest'})}}
+w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();revealEditor()}}
 
 document.addEventListener('visibilitychange',()=>{
  if(!ready||document.hidden||box.open||viewer.open)return
  sid=Date.now();draft=null;w.value='';fit();render(false);$('aside').scrollTop=0;focusEntry()
 })
 w.addEventListener('beforeinput',e=>{
- if((e.inputType==='insertParagraph'||e.inputType==='insertLineBreak')&&!e.isComposing&&!shift){if(e.cancelable){e.preventDefault();finish();w.scrollIntoView({block:'nearest'})}}
+ if((e.inputType==='insertParagraph'||e.inputType==='insertLineBreak')&&!e.isComposing&&!shift){if(e.cancelable){e.preventDefault();finish();revealEditor()}}
 })
 let shift=false
 w.addEventListener('keydown',e=>shift=e.shiftKey)
@@ -496,10 +499,36 @@ function ask(q=$('dialog input').value.trim()){
 $('main').inert=true
 start()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>$('#warning').textContent='離線安裝失敗，請連網重開')
-if(window.visualViewport){
- let resize=()=>document.documentElement.style.setProperty('--vh',visualViewport.height+'px')
- visualViewport.addEventListener('resize',resize);resize()
+// Only scroll the notes pane. iOS can pan the visual viewport while the keyboard opens.
+function revealEditor(){
+ const field=document.activeElement
+ if(!field?.matches('aside textarea'))return
+ const pane=$('aside'),area=pane.getBoundingClientRect(),rect=field.getBoundingClientRect()
+ const gap=12
+ if(rect.height>area.height-2*gap&&field.selectionEnd!==field.value.length)return
+ if(rect.bottom>area.bottom-gap)pane.scrollTop+=rect.bottom-area.bottom+gap
+ else if(rect.top<area.top+gap)pane.scrollTop+=rect.top-area.top-gap
 }
+const viewport=window.visualViewport
+let frame=0
+function scheduleLayout(){
+ if(frame)return
+ frame=requestAnimationFrame(()=>{
+  frame=0
+  if(viewport&&Math.abs(viewport.scale-1)>.01)return
+  const h=viewport?.height||innerHeight,top=viewport?.offsetTop||0
+  document.documentElement.style.setProperty('--vh',h+'px')
+  document.documentElement.style.setProperty('--view-top',top+'px')
+  document.body.classList.toggle('keyboard',document.documentElement.clientHeight-h>100)
+  revealEditor()
+ })
+}
+viewport?.addEventListener('scroll',scheduleLayout)
+viewport?.addEventListener('resize',scheduleLayout)
+window.addEventListener('resize',scheduleLayout)
+window.addEventListener('pageshow',scheduleLayout)
+for(const event of ['focusin','focusout','input'])document.addEventListener(event,scheduleLayout)
+scheduleLayout()
 
 const viewer=$('#viewer'),strip=$('#strip')
 let page=0
