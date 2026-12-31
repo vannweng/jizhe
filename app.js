@@ -35,7 +35,9 @@ function save(){
  }catch{warn()}
 }
 let notes=data.notes,get=id=>notes.find(n=>n.id===id),pending=()=>notes.filter(n=>!n.cat),media=matchMedia('(prefers-color-scheme:dark)')
-function theme(){document.body.classList.toggle('dark',data.theme==='深色'||data.theme==='跟隨系統'&&media.matches)}media.onchange=theme;theme()
+function theme(){document.body.classList.toggle('dark',data.theme==='深色'||data.theme==='跟隨系統'&&media.matches);document.querySelector('meta[name=theme-color]').content=palette('paper')}
+function palette(name){return getComputedStyle(document.body).getPropertyValue('--'+name).trim()}
+media.onchange=theme;theme()
 function count(){$('#done').hidden=!notes.some(n=>n.sid===sid&&n.date===day());$('#sort').innerHTML=ico('整理')+'整理 '+pending().length}
 function note(n){return '<button class="note" onclick="edit('+n.id+')"><span>'+escapeText(n.text)+(n.pic?'<img alt="附件" src="'+n.pic+'">':'')+'</span>'+(n.cat?'<span style="flex:none" aria-label="已整理">'+ico('已整理')+'</span>':'')+'</button>'}
 let draft
@@ -119,8 +121,8 @@ async function pick(input){
  }catch{if(box.open&&panel.firstChild===loading)show('無法讀取圖片','請改用 JPEG 或 PNG。'+row('重新選取','add()'))}
  finally{URL.revokeObjectURL(url)}
 }
-function draw(){show('手寫草圖','<canvas width="800" height="700"></canvas><button onclick="draw()">清空</button>'+ok('插入草圖','storeDrawing()'));let c=$('canvas'),ctx=c.getContext('2d');ctx.strokeStyle='#23362c';ctx.lineWidth=4;ctx.lineCap='round';function point(e){return [e.offsetX*800/c.clientWidth,e.offsetY*700/c.clientHeight]}c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e))};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){ctx.lineTo(...point(e));ctx.stroke()}}}
-function storeDrawing(){let c=$('canvas'),ctx=c.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,800,700);insert('手寫草圖',c.toDataURL());render();box.close()}
+function draw(){show('手寫草圖','<canvas width="800" height="700"></canvas><button onclick="draw()">清空</button>'+ok('插入草圖','storeDrawing()'));let c=$('canvas'),ctx=c.getContext('2d');ctx.strokeStyle=palette('ink');c.style.background=palette('paper');ctx.lineWidth=4;ctx.lineCap='round';function point(e){return [e.offsetX*800/c.clientWidth,e.offsetY*700/c.clientHeight]}c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(...point(e))};c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){ctx.lineTo(...point(e));ctx.stroke()}}}
+function storeDrawing(){let c=$('canvas'),ctx=c.getContext('2d');ctx.globalCompositeOperation='destination-over';ctx.fillStyle=c.style.backgroundColor;ctx.fillRect(0,0,800,700);insert('手寫草圖',c.toDataURL());render();box.close()}
 let token='',batch=[],summaryText='',request
 box.addEventListener('close',()=>{request?.abort();panel.replaceChildren()})
 let remembered=false

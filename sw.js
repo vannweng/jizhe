@@ -1,4 +1,4 @@
-const cacheName='jizhe-2',files=['./','./index.html','./app.js','./manifest.webmanifest','./192.png','./512.png','./180.png']
+const cacheName='jizhe-3',files=['./','./index.html','./app.js','./manifest.webmanifest','./192.png','./512.png','./180.png']
 self.oninstall=e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('jizhe-')&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{
