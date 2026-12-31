@@ -264,7 +264,11 @@ function focusEntry(){
  w.focus({preventScroll:true})
  w.setSelectionRange(w.value.length,w.value.length)
 }
-$('#active').onclick=e=>{if(e.target!==w&&!e.target.closest('button,.record'))focusEntry()}
+$('#active').onclick=e=>{
+ if(e.target===w||e.target.closest('button,.record'))return
+ if(w.classList.contains('caption')&&document.activeElement===w&&!document.body.classList.contains('keyboard'))w.blur()
+ focusEntry()
+}
 function completeEntry(){
  w.blur()
  sid=Math.max(Date.now(),sid+1)
@@ -292,7 +296,7 @@ function finish(){loadingCaption=null;draft=null;w.value='';fit();render()}
 w.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){e.preventDefault();finish();revealEditor()}}
 
 document.addEventListener('visibilitychange',()=>{
- if(!ready||document.hidden||box.open||viewer.open||loadingCaption)return
+ if(!ready||document.hidden||box.open||viewer.open||loadingCaption||choosing)return
  sid=Date.now();draft=null;w.value='';fit();render(false);$('aside').scrollTop=0;focusEntry()
 })
 w.addEventListener('beforeinput',e=>{
@@ -301,7 +305,7 @@ w.addEventListener('beforeinput',e=>{
 let shift=false
 w.addEventListener('keydown',e=>shift=e.shiftKey)
 w.onkeyup=w.onblur=()=>shift=false
-function show(title,html){$('h2').textContent=title;panel.innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
+function show(title,html){if(choosing)cancelChoice(choosing);$('h2').textContent=title;panel.innerHTML=html;if(!box.open)box.showModal();box.scrollTop=0}
 function row(title,fn,tag='›'){return '<button class="row" onclick="'+fn+'"><span>'+escapeText(title)+'</span><i>'+escapeText(tag)+'</i></button>'}
 function ok(title,fn){return '<button class="primary" onclick="'+fn+'">'+title+'</button>'}
 function edit(id){if(draft)finish();let n=get(id);if(!n)return
@@ -317,13 +321,30 @@ function group(i){let list=notes.filter(n=>n.cat===cats[i]);show(cats[i],row('�
 function confirmReview(){let sels=panel.querySelectorAll('select');batch.forEach((n,i)=>n.cat=sels[i].value);data.history.unshift({summary:summaryText,time:new Date().toLocaleString('zh-TW'),items:batch.map(n=>({text:brief(n).text,id:n.id,cat:n.cat})),ideas:Array.from(panel.querySelectorAll('input:checked'),e=>e.parentNode.textContent)});render();show('已整理 '+batch.length+' 則',row('查看本次摘要','detail(0)')+row('瀏覽分類','library()')+ok('回到筆記','box.close()'))}
 function historyView(){show('整理歷史',data.history.map((b,i)=>row(b.time,'detail('+i+')',b.items.length+' 則')).join('')||'<p>確認整理後，這裡會保留每次的結果。</p>')}
 function detail(i){let b=data.history[i];if(b.imported)return importedDetail(b);show('整理摘要','<div class="muted">'+b.time+'</div><p>'+escapeText(b.summary||'')+'</p>'+cats.map(c=>{let list=b.items.filter(x=>x.cat===c);return list.length?'<h3>'+c+'</h3>'+list.map(n=>get(n.id)?row(n.text,'edit('+n.id+')','原文'):'<p>'+escapeText(n.text)+'</p>').join(''):''}).join('')+b.ideas.map(s=>'<p>'+escapeText(s)+'</p>').join('')+row('所有歷史','historyView()'))}
-function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" multiple accept="image/*" onchange="pick(this)"><i>›</i></label><label class="row upload">檔案<input type="file" onchange="pick(this,true)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
+// Keep the native input connected until iOS returns from Photos or Files.
+let choosing=null
+function prepareCaption(input){
+ choosing=input
+ box.close()
+ w.placeholder=input.multiple?'圖片說明…':'檔案說明…'
+ focusEntry()
+ revealEditor()
+}
+function cancelChoice(input){
+ if(choosing!==input)return
+ choosing=null
+ w.placeholder='記點什麼…'
+ if(!box.open)panel.replaceChildren()
+}
+function add(){finish();show('新增','<label class="row upload">圖片或截圖<input type="file" multiple accept="image/*" onclick="prepareCaption(this)" oncancel="cancelChoice(this)" onchange="pick(this)"><i>›</i></label><label class="row upload">檔案<input type="file" onclick="prepareCaption(this)" oncancel="cancelChoice(this)" onchange="pick(this,true)"><i>›</i></label>'+row('手寫草圖','draw()')+row('網址','pasteNotes(true)')+row('貼上多筆文字','pasteNotes()'))}
 function pasteNotes(url=false){show(url?'收藏網址':'匯入文字','<textarea rows="5" placeholder="'+(url?'貼上網址，僅保存連結':'每行建立一則筆記')+'"></textarea>'+ok('加入筆記','importLines()'))}
 function importLines(){finish();let lines=$('dialog textarea').value.split(/\n/).map(x=>x.trim()).filter(Boolean);lines.forEach(x=>insert(x));render();box.close()}
 async function pick(input,asFile=false){
  const files=Array.from(input.files||[]),file=files[0]
- if(!file)return
+ if(!file)return cancelChoice(input)
+ choosing=null
  input.value=''
+ if(!box.open)panel.replaceChildren()
  // Focus in the native chooser's change event, before decoding or reading files.
  const job={placeholder:asFile?'檔案說明…':'圖片說明…'}
  loadingCaption=job
@@ -398,7 +419,7 @@ const providers={
 const selected=()=>data.provider==='openai'?providers.openai:providers.gemini
 const hasKey=p=>!!(p.saved||p.token)
 let batch=[],summaryText='',request
-box.addEventListener('close',()=>{request?.abort();panel.replaceChildren()})
+box.addEventListener('close',()=>{request?.abort();if(!choosing&&!box.open)panel.replaceChildren()})
 async function remember(p,value){
  let record
  if(value){

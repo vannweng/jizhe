@@ -199,6 +199,14 @@ aside{min-height:0;overscroll-behavior-y:contain}
 :is(.editing,#attachment) .tile+.tile{margin-top:7px}
 :is(.editing,#attachment) .tile .remove{top:-6px;right:-6px;min-height:28px;min-width:28px;font-size:17px;background:radial-gradient(circle,var(--sheet) 10px,transparent 11px)}
 .suggestion:has(.photos) blockquote{line-height:25px}
+
+/* Reduce only the whitespace between a filename and its caption. */
+#attachment .asset:has(.file){position:relative;padding-right:40px;min-height:37px}
+#attachment .asset:has(.file) .remove,.mediaEdit:has(.file) .remove{position:absolute;top:-5px;right:0}
+.record .contents>.file{padding-bottom:1px}
+.record .mediaEdit:has(.file){position:relative;padding-right:40px}
+.record .mediaEdit button.file{min-height:40px;text-align:left;line-height:24px}
+.record .mediaEdit:has(.file)+textarea{padding-top:0}
 </style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="選單" onclick="menu()"></button></header>
 <div id="warning" role="alert"></div><aside><h1></h1><div id="active"><div id="fresh"></div><div id="attachmentProgress" role="status" class="muted"></div><div id="composer"><div id="attachment"></div><textarea id="write" rows="2" enterkeyhint="enter" autofocus placeholder="記點什麼…" aria-label="新筆記"></textarea></div><button hidden id="done" aria-label="完成" onclick="completeEntry()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg></button></div><div id="past"></div></aside>
