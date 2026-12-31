@@ -264,9 +264,11 @@ dialog #undoBar{position:sticky;bottom:0;margin:0;z-index:3}
 .recordedAt{font:400 11px/15px system-ui;color:var(--muted);font-variant-numeric:tabular-nums}
 .record .recordedAt{flex:0 0 100%;margin:0;text-align:left;padding-bottom:2px}
 #panel #sendChat{display:flex;align-items:center;justify-content:center;min-height:48px;color:var(--paper);font-size:16px;text-decoration:none;margin:12px 0}
-#sendChat:not([href]){opacity:.6}
+#sendChat:disabled{opacity:.6}
 #chatStatus,#chatError{color:var(--accent);font-size:14px}
-#chatReply{font-size:16px}
+#chatReply{font-size:16px;margin-top:10px;display:block;line-height:1.5}
+#chatError:not(:empty){margin-top:8px}
+#previewChat{width:100%}
 .chatFlow{margin-bottom:18px}
 </style>
 <main><header><button id="refresh" aria-label="記著，重新整理" onclick="refreshBook()">記著</button><button aria-label="搜尋" onclick="search()"></button><button aria-label="分類" onclick="library()"></button></header>
